@@ -1,0 +1,33 @@
+# --- SECRETOS: nunca a GitHub ---
+.streamlit/secrets.toml
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Copias de seguridad y datos privados ---
+backups/
+copias/
+*.dump
+*.backup
+*.bak
+datos_privados/
+*.gpx
+*.fit
+*.tcx
+!ejemplos/*.csv
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# --- Sistema ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
