@@ -1,4 +1,4 @@
-"""BARBELL · punto de entrada de la app Streamlit.
+"""STROKELAB · punto de entrada de la app Streamlit.
 
 Ejecutar en local:   streamlit run app.py
 En Streamlit Community Cloud el "Main file path" es: app.py
@@ -12,7 +12,7 @@ from paginas import acceso, deportista, entrenador, planificacion, temporada, ui
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-st.set_page_config(page_title="Barbell · Piragüismo", page_icon="assets/icono.png", layout="centered")
+st.set_page_config(page_title="StrokeLab · Piragüismo", page_icon="assets/icono.png", layout="centered")
 ui.estilos()
 
 # 1) ¿Están configurados los secretos? (solo se muestran NOMBRES, nunca valores)

@@ -1,4 +1,4 @@
-# Barbell · App de entrenamiento de piragüismo (Streamlit + Supabase)
+# StrokeLab · App de entrenamiento de piragüismo (Streamlit + Supabase)
 
 App web para que el **entrenador** planifique la temporada por categorías y siga el **semáforo**
 de cada deportista, y para que cada **deportista** consulte sus sesiones, envíe su feedback y
@@ -78,3 +78,5 @@ No edites tablas a mano en producción. Crea una migración nueva `db/migracione
 Antes de una migración que borre datos, descarga una copia (Supabase → Database → Backups o `pg_dump`).
 
 Más detalles del modelo: `docs/modelo_y_decisiones.md`.
+
+> Nota: el nombre de la app es **StrokeLab**. La carpeta de código `barbell/` y el proyecto de Supabase conservan el nombre interno original (cambiarlos no aporta nada y obligaría a migrar).
