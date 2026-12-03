@@ -18,15 +18,22 @@
 - [x] 33 pruebas automáticas (reglas, importación, permisos, reintentos, archivos) superadas contra PostgreSQL local.
 - [x] Prueba de humo de todas las pantallas para cada rol (sin errores de código).
 
-## Pendiente
-
-- [ ] GitHub: crear el repositorio y subir el código (paso 0; manual, porque el entorno de Claude no tiene acceso de escritura a GitHub).
+- [x] GitHub: repositorio público `strokelab`, subido por la web (el entorno de Claude no tiene acceso de escritura a GitHub). La carpeta `.streamlit/config.toml` se creó a mano porque la subida web omite las carpetas que empiezan por punto.
 - [x] Supabase: proyecto `barbell` (ref `rzooihjoafiuhzritmwp`, región eu-west-3 París, plan gratuito) creado por Claude con el conector. Migración 0001 y datos de prueba aplicados (106 microciclos, 120 sesiones, 280 actividades). Bucket `archivos` privado y RLS en todas las tablas. El asesor de seguridad solo da avisos informativos «RLS sin políticas», que es lo buscado: la API pública queda cerrada.
-- [ ] Supabase (manual): desactivar *Confirm email* y crear la cuenta del entrenador (pasos C.1 y C.2).
-- [ ] Streamlit Cloud: desplegar con Python 3.12 y los secretos.
-- [ ] Verificar en internet: inicio y cierre de sesión, permisos, lecturas y escrituras, subida y descarga de GPS, persistencia tras reiniciar y uso desde el móvil.
+- [x] Supabase: *Confirm email* desactivado y cuenta del entrenador creada a mano.
+- [x] Streamlit Community Cloud: app desplegada con Python 3.12 y los secretos. Nombre visible: **StrokeLab**.
+- [x] Conexión con la base de datos comprobada en los registros de Supabase («Connection authenticated», 03/12/2026).
+- [x] Verificación en internet hecha por el usuario el 03/12/2026: inicio y cierre de sesión del entrenador y de un deportista, registro y perfil, feedback con semáforo, datos reales con archivo GPS, panel del grupo y ficha, uso desde el móvil.
 
-**No comprobado todavía:** la app no se ha podido ejecutar con Streamlit real ni conectar con Supabase real, porque el entorno de desarrollo no tiene acceso a PyPI. Las pruebas usan el SQL real contra PostgreSQL local, pero la interfaz se ha probado con un sustituto de Streamlit. Todo esto se verifica en el despliegue (fase 6).
+## Incidencias resueltas
+
+- **ModuleNotFoundError: barbell.** Solo se habían subido los archivos sueltos. Se resolvió subiendo las carpetas.
+- **"Problema con la base de datos".** El registro de Supabase decía *password authentication failed*: la contraseña de la base de datos estaba escrita entre corchetes `[ ]` en `[database] url`. Se resolvió quitando los corchetes.
+
+## Pendiente / mejoras
+
+- [ ] Cuando se empiece a usar con datos reales: borrar los datos de prueba «(prueba)» (avisando antes de qué se borra).
+- [ ] Opcional: rol de solo consulta (profesor), integración con la API de Garmin y usuario de base de datos con permisos mínimos.
 
 ---
 
