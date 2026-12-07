@@ -9,7 +9,8 @@ from barbell import auth, servicios
 from paginas import ui
 
 PORTADA = ('<div class="portada"><h1>STROKELAB</h1>'
-           '<p>Entrenamiento individualizado para grupos de piragüismo. Cada palista, su propio semáforo.</p></div>')
+           '<p>Entrenamiento individualizado para grupos de piragüismo. Cada palista, su propio semáforo.</p>'
+           '<p style="font-size:0.85rem;opacity:0.8">Proyecto CCAFYD · Fase 2</p></div>')
 
 
 def login():
