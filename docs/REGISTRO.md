@@ -25,6 +25,8 @@
 - [x] Conexión con la base de datos comprobada en los registros de Supabase («Connection authenticated», 03/12/2026).
 - [x] Verificación en internet hecha por el usuario el 03/12/2026: inicio y cierre de sesión del entrenador y de un deportista, registro y perfil, feedback con semáforo, datos reales con archivo GPS, panel del grupo y ficha, uso desde el móvil.
 
+- [x] Publicación automática de cambios (09/12/2026): Claude edita la carpeta local `strokelab` y hace el commit y el push con GitHub Desktop; Streamlit publica la nueva versión en 1-2 minutos.
+
 ## Incidencias resueltas
 
 - **ModuleNotFoundError: barbell.** Solo se habían subido los archivos sueltos. Se resolvió subiendo las carpetas.
