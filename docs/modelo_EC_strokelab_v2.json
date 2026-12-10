@@ -37,8 +37,8 @@
       "foranea": [
         "dni"
       ],
-      "x": 192,
-      "y": 104
+      "x": 228,
+      "y": 56
     },
     {
       "id": "e3",
@@ -54,7 +54,11 @@
       ],
       "foranea": [],
       "x": 512,
-      "y": 379
+      "y": 379,
+      "ab": {
+        "dx": 2,
+        "dy": 0
+      }
     },
     {
       "id": "e4",
@@ -129,8 +133,8 @@
       "foranea": [
         "id_categoria"
       ],
-      "x": 1408,
-      "y": 336
+      "x": 1242,
+      "y": 305
     },
     {
       "id": "e8",
@@ -148,8 +152,8 @@
       "foranea": [
         "id_categoria"
       ],
-      "x": 1776,
-      "y": 344
+      "x": 1429,
+      "y": 469
     },
     {
       "id": "e9",
@@ -243,8 +247,8 @@
       "foranea": [
         "id_actividad"
       ],
-      "x": 1856,
-      "y": 704
+      "x": 1646,
+      "y": 781
     }
   ],
   "correspondencias": [
@@ -252,8 +256,8 @@
       "id": "r1",
       "nombre": "tiene",
       "atributos": [],
-      "x": 64,
-      "y": 216,
+      "x": 95,
+      "y": 185,
       "conexiones": [
         {
           "entidad": "e1",
@@ -265,14 +269,16 @@
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r2",
       "nombre": "forma parte",
       "atributos": [],
-      "x": 328,
-      "y": 304,
+      "x": 313,
+      "y": 287,
       "conexiones": [
         {
           "entidad": "e1",
@@ -282,9 +288,16 @@
         {
           "entidad": "e3",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true,
+          "ruta": {
+            "pr": "r",
+            "pe": "l",
+            "pos": 446
+          }
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r3",
@@ -293,18 +306,18 @@
         "id_categoria",
         "id_temporada"
       ],
-      "x": 456,
-      "y": 152,
+      "x": 474,
+      "y": 119,
       "conexiones": [
         {
           "entidad": "e3",
           "cardinalidad": "M",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e4",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true
         }
       ],
       "clave": [
@@ -314,7 +327,11 @@
       "foranea": [
         "id_categoria",
         "id_temporada"
-      ]
+      ],
+      "ab": {
+        "dx": -25,
+        "dy": -4
+      }
     },
     {
       "id": "r4",
@@ -326,90 +343,100 @@
         {
           "entidad": "e4",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e5",
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r5",
       "nombre": "tiene",
       "atributos": [],
-      "x": 680,
-      "y": 304,
+      "x": 717,
+      "y": 306,
       "conexiones": [
         {
           "entidad": "e3",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e6",
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r6",
       "nombre": "tiene",
       "atributos": [],
-      "x": 1040,
-      "y": 440,
+      "x": 1063,
+      "y": 344,
       "conexiones": [
         {
           "entidad": "e3",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e7",
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r7",
       "nombre": "tiene",
       "atributos": [],
-      "x": 984,
-      "y": 544,
+      "x": 989,
+      "y": 479,
       "conexiones": [
         {
           "entidad": "e3",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e8",
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r8",
       "nombre": "tiene",
       "atributos": [],
-      "x": 744,
+      "x": 714,
       "y": 624,
       "conexiones": [
         {
           "entidad": "e3",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e9",
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r9",
@@ -421,14 +448,16 @@
         {
           "entidad": "e9",
           "cardinalidad": "1",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e10",
           "cardinalidad": "N",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r10",
@@ -447,7 +476,9 @@
           "cardinalidad": "1",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r11",
@@ -466,14 +497,16 @@
           "cardinalidad": "1",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r12",
       "nombre": "es de tipo",
       "atributos": [],
-      "x": 1648,
-      "y": 720,
+      "x": 1645,
+      "y": 688,
       "conexiones": [
         {
           "entidad": "e10",
@@ -485,7 +518,9 @@
           "cardinalidad": "1",
           "obligatoria": true
         }
-      ]
+      ],
+      "clave": [],
+      "foranea": []
     },
     {
       "id": "r13",
@@ -502,18 +537,23 @@
         "indicadores_sobrecarga",
         "notas_recuperacion"
       ],
-      "x": 416,
-      "y": 616,
+      "x": 377,
+      "y": 562,
       "conexiones": [
         {
           "entidad": "e1",
           "cardinalidad": "M",
-          "obligatoria": false
+          "obligatoria": true
         },
         {
           "entidad": "e9",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true,
+          "ruta": {
+            "pr": "t",
+            "pe": "t",
+            "pos": 606
+          }
         }
       ],
       "clave": [
@@ -523,7 +563,11 @@
       "foranea": [
         "dni",
         "id_sesion"
-      ]
+      ],
+      "ab": {
+        "dx": 90,
+        "dy": -72
+      }
     },
     {
       "id": "r14",
@@ -538,8 +582,8 @@
         "cadencia_palada_punta",
         "datos_gps"
       ],
-      "x": 240,
-      "y": 864,
+      "x": 400,
+      "y": 745,
       "conexiones": [
         {
           "entidad": "e1",
@@ -549,17 +593,26 @@
         {
           "entidad": "e11",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true,
+          "ruta": {
+            "pr": "r",
+            "pe": "l",
+            "pos": 568
+          }
         }
       ],
       "clave": [
-        "dni",
-        "id_actividadagua"
+        "id_actividadagua",
+        "dni"
       ],
       "foranea": [
         "dni",
         "id_actividadagua"
-      ]
+      ],
+      "ab": {
+        "dx": -49,
+        "dy": 7
+      }
     },
     {
       "id": "r15",
@@ -569,18 +622,28 @@
         "id_actividadgimnasio",
         "peso_kg"
       ],
-      "x": 544,
-      "y": 1128,
+      "x": 311,
+      "y": 979,
       "conexiones": [
         {
           "entidad": "e1",
           "cardinalidad": "M",
-          "obligatoria": false
+          "obligatoria": false,
+          "ruta": {
+            "pr": "l",
+            "pe": "r",
+            "pos": 276
+          }
         },
         {
           "entidad": "e12",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true,
+          "ruta": {
+            "pr": "r",
+            "pe": "l",
+            "pos": 1486
+          }
         }
       ],
       "clave": [
@@ -590,19 +653,31 @@
       "foranea": [
         "dni",
         "id_actividadgimnasio"
-      ]
+      ],
+      "ab": {
+        "dx": -28,
+        "dy": -3
+      }
     },
     {
-      "id": "r16",
-      "nombre": "realiza",
+      "id": "rmxi5gvdrndx",
+      "nombre": "Realiza",
       "atributos": [
         "dni",
         "id_actividadcarrera",
         "distancia_km",
         "ritmo"
       ],
-      "x": 2048,
-      "y": 1024,
+      "clave": [
+        "dni",
+        "id_actividadcarrera"
+      ],
+      "foranea": [
+        "dni",
+        "id_actividadcarrera"
+      ],
+      "x": 1640,
+      "y": 328,
       "conexiones": [
         {
           "entidad": "e1",
@@ -612,17 +687,18 @@
         {
           "entidad": "e13",
           "cardinalidad": "N",
-          "obligatoria": false
+          "obligatoria": true,
+          "ruta": {
+            "pr": "r",
+            "pe": "r",
+            "pos": 1771
+          }
         }
       ],
-      "clave": [
-        "dni",
-        "id_actividadcarrera"
-      ],
-      "foranea": [
-        "dni",
-        "id_actividadcarrera"
-      ]
+      "ab": {
+        "dx": -28,
+        "dy": 0
+      }
     }
   ]
 }
