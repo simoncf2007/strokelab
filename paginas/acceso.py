@@ -8,7 +8,7 @@ import streamlit as st
 from barbell import auth, servicios
 from paginas import ui
 
-PORTADA = ('<div class="portada"><h1 style="color:#FF7A00 !important">STROKELAB</h1>'
+PORTADA = ('<style>.portada h1{color:#FF7A00 !important}</style><div class="portada"><h1>STROKELAB</h1>'
            '<p>Entrenamiento individualizado para grupos de piragüismo. Cada palista, su propio semáforo.</p></div>')
 
 
