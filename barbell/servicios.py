@@ -91,19 +91,15 @@ def completar_perfil(u: Usuario, datos: dict) -> None:
             "dni": dni, "user_id": u.id, "email": u.email,
             "nombre": datos["nombre"].strip(), "apellidos": datos["apellidos"].strip(),
             "sexo": datos["sexo"], "fecha_nacimiento": fn,
-            "peso": datos.get("peso") or None, "altura": datos.get("altura") or None,
             "objetivo": (datos.get("objetivo") or "").strip() or None,
             "id_categoria": int(datos["id_categoria"]),
         })
 
 
-def actualizar_mi_perfil(u: Usuario, peso, altura, objetivo) -> None:
+def actualizar_mi_perfil(u: Usuario, objetivo) -> None:
     exigir(u, "deportista")
-    for v, nombre in ((peso, "El peso"), (altura, "La altura")):
-        if v is not None and v <= 0:
-            raise ErrorValidacion(f"{nombre} debe ser mayor que cero.")
     with db.transaccion() as conn:
-        repo.actualizar_perfil(conn, u.dni, peso or None, altura or None, (objetivo or "").strip() or None)
+        repo.actualizar_perfil(conn, u.dni, (objetivo or "").strip() or None)
 
 
 # ---------------------------------------------------------------------
@@ -161,12 +157,11 @@ def _nombre_seguro(nombre: str) -> str:
     return base or "archivo"
 
 
-def guardar_actividad_realizada(u: Usuario, id_actividad: int, datos: dict, origen: str = "manual",
+def guardar_actividad_realizada(u: Usuario, id_actividad: int, datos: dict,
                                 archivo: tuple[str, bytes] | None = None) -> None:
-    """Guarda los datos reales de una actividad. `archivo` = (nombre, contenido) del GPS, opcional."""
+    """Deportista «realiza» una actividad (agua, gimnasio o carrera): guarda sus datos reales.
+    `archivo` = (nombre, contenido) del GPS, opcional y solo en agua (atributo «datos gps»)."""
     exigir(u, "deportista")
-    if origen not in ("manual", "garmin"):
-        raise ErrorValidacion("Origen de los datos no válido.")
     ruta = None
     with db.lectura() as conn:
         act = repo.actividad(conn, id_actividad)
@@ -191,13 +186,13 @@ def guardar_actividad_realizada(u: Usuario, id_actividad: int, datos: dict, orig
     try:
         with db.transaccion() as conn:
             anterior = repo.realizada(conn, u.dni, id_actividad)
-            repo.guardar_realizada(conn, u.dni, id_actividad, act["tipo"], limpio, ruta, origen)
+            repo.guardar_realizada(conn, u.dni, id_actividad, act["tipo"], limpio, ruta)
     except Exception:
         if ruta:
             sh.borrar(ruta)          # no dejar archivos huérfanos si falla el guardado
         raise
-    if ruta and anterior and anterior.get("archivo_gps"):
-        sh.borrar(anterior["archivo_gps"])   # se ha sustituido el archivo anterior
+    if ruta and anterior and anterior.get("datos_gps"):
+        sh.borrar(anterior["datos_gps"])   # se ha sustituido el archivo anterior
 
 
 def descargar_gps(u: Usuario, dni: str, id_actividad: int) -> tuple[str, bytes]:
@@ -206,9 +201,9 @@ def descargar_gps(u: Usuario, dni: str, id_actividad: int) -> tuple[str, bytes]:
         raise ErrorPermiso("Solo puedes descargar tus propios archivos.")
     with db.lectura() as conn:
         r = repo.realizada(conn, dni, id_actividad)
-    if not r or not r.get("archivo_gps"):
+    if not r or not r.get("datos_gps"):
         raise ErrorValidacion("No hay archivo GPS guardado.")
-    return r["archivo_gps"].rsplit("/", 1)[-1].split("_", 1)[-1], sh.descargar(r["archivo_gps"])
+    return r["datos_gps"].rsplit("/", 1)[-1].split("_", 1)[-1], sh.descargar(r["datos_gps"])
 
 
 # ---------------------------------------------------------------------
@@ -340,7 +335,7 @@ def generar_microciclos(u: Usuario, id_mesociclo: int) -> int:
             raise ErrorValidacion("Ese mesociclo no existe.")
         creados = 0
         for num, ini, fin in reglas.semanas(me["fecha_inicio"], me["fecha_fin"], me["inicio_temporada"]):
-            creados += repo.crear_microciclo_si_no_existe(conn, id_mesociclo, num, ini, fin)
+            creados += repo.crear_microciclo_si_no_existe(conn, me["id_categoria"], num, ini, fin)
         return creados
 
 
@@ -377,10 +372,7 @@ def previsualizar_importacion(u: Usuario, contenido: bytes) -> list[importacion.
     with db.lectura() as conn:
         cats = {c["nombre"].lower(): c["id_categoria"] for c in repo.categorias(conn)}
         return importacion.validar_sesiones(
-            filas, cats,
-            lambda c, f: repo.buscar_microciclo(conn, c, f),
-            lambda m, f, foco: repo.existe_sesion(conn, m, f, foco),
-        )
+            filas, cats, lambda c, f, objetivo: repo.existe_sesion(conn, c, f, objetivo))
 
 
 def guardar_importacion(u: Usuario, filas: list[importacion.FilaImportada]) -> dict:
@@ -390,6 +382,6 @@ def guardar_importacion(u: Usuario, filas: list[importacion.FilaImportada]) -> d
     guardadas = 0
     with db.transaccion() as conn:
         for f in nuevas:
-            guardadas += repo.insertar_sesion_si_no_existe(conn, f.id_microciclo, f.datos)
+            guardadas += repo.insertar_sesion_si_no_existe(conn, f.id_categoria, f.datos)
     return {"guardadas": guardadas, "omitidas": len(nuevas) - guardadas + sum(f.estado == "existe" for f in filas),
             "con_error": sum(f.estado == "error" for f in filas)}

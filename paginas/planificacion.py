@@ -12,7 +12,7 @@ from barbell.esquema import CAMPOS_ACTIVIDAD, NOMBRE_TIPO, TABLAS
 from paginas import ui
 
 ORDEN = ["categoria", "temporada", "categoria_temporada", "competicion", "macrociclo", "mesociclo", "microciclo", "sesion"]
-TABLA_PADRE = {"mesociclo": "macrociclo", "microciclo": "mesociclo", "sesion": "microciclo"}
+TABLA_PADRE = {"mesociclo": "categoria", "microciclo": "categoria", "sesion": "categoria"}
 
 
 def _opciones(u, tabla: str) -> list[tuple]:
@@ -26,7 +26,8 @@ def planificar():
     u = auth.usuario_actual()
     st.title("Planificación")
     st.caption("Orden recomendado: categorías → temporada → categorías en la temporada → competiciones → "
-               "macrociclos → mesociclos → microciclos (botón «Generar semanas») → sesiones → actividades.")
+               "macrociclos, mesociclos y microciclos de cada categoría (botón «Generar semanas») → sesiones → actividades. "
+               "Los ciclos y las sesiones dependen directamente de la categoría y se ordenan por sus fechas.")
     tabla = st.selectbox("¿Qué quieres gestionar?", ORDEN, format_func=lambda t: f"{ORDEN.index(t) + 1}. {TABLAS[t].titulo}",
                          key="plan_tabla")
     t = TABLAS[tabla]
@@ -129,8 +130,8 @@ def actividades():
     c1, c2 = st.columns(2)
     cat = c1.selectbox("Categoría", cats, format_func=lambda c: c["nombre"], key="act_cat")
     dia = c2.date_input("Día", value=date.today(), format="DD/MM/YYYY", key="act_dia")
-    sesiones = [s for s in (ui.ejecutar(servicios.listar, u, "sesion") or [])
-                if s["fecha"] == dia and s["categoria"] == cat["nombre"]]
+    sesiones = [s for s in (ui.ejecutar(servicios.listar, u, "sesion", cat["id_categoria"]) or [])
+                if s["fecha"] == dia]
     if not sesiones:
         st.info("No hay sesiones de esa categoría ese día. Créalas en Planificación → Sesiones o impórtalas.")
         return
@@ -152,16 +153,10 @@ def actividades():
     _form_actividad(u, s["id_sesion"], tipo, None)
 
 
-def _valor_plan(a: dict, nombre: str):
-    if nombre == "distancia_km":
-        return a["agua_distancia_km"] if a["tipo"] == "agua" else a["carrera_distancia_km"]
-    return a.get(nombre)
-
-
 def _form_actividad(u, id_sesion: int, tipo: str, a: dict | None):
     clave = f"act_{id_sesion}_{a['id_actividad'] if a else 'nueva_' + tipo}"
     with st.form(clave, clear_on_submit=a is None):
-        datos = {c.nombre: ui.campo(c, _valor_plan(a, c.nombre) if a else None, clave) for c in CAMPOS_ACTIVIDAD[tipo]}
+        datos = {c.nombre: ui.campo(c, a.get(c.nombre) if a else None, clave) for c in CAMPOS_ACTIVIDAD[tipo]}
         if st.form_submit_button("Guardar" if a else "Añadir actividad", type="primary"):
             if ui.ejecutar(servicios.guardar_actividad, u, id_sesion, tipo, datos, a["id_actividad"] if a else None, exito="Guardado"):
                 st.rerun()
@@ -171,8 +166,8 @@ def _form_actividad(u, id_sesion: int, tipo: str, a: dict | None):
 def importar():
     u = auth.usuario_actual()
     st.title("Importar sesiones (CSV)")
-    st.markdown("Sube un archivo **CSV** con una sesión por fila. Columnas: `fecha;categoria;foco_objetivo;rpe_planificado;duracion;comentarios` "
-                "(las tres primeras son obligatorias). Cada sesión se coloca sola en el microciclo de su categoría que incluye esa fecha.")
+    st.markdown("Sube un archivo **CSV** con una sesión por fila. Columnas: `fecha;categoria;objetivo;rpe_planificado;duracion` "
+                "(las tres primeras son obligatorias). Cada sesión se guarda en su categoría; la semana se deduce por la fecha.")
     ejemplo = Path(__file__).resolve().parent.parent / "ejemplos" / "sesiones_ejemplo.csv"
     if ejemplo.exists():
         st.download_button("Descargar plantilla de ejemplo", ejemplo.read_bytes(), file_name="sesiones_ejemplo.csv", mime="text/csv")
@@ -195,7 +190,7 @@ def importar():
     st.subheader("Vista previa")
     st.dataframe(pd.DataFrame([{
         "Fila": f.numero, "Estado": {"nueva": "Nueva", "existe": "Ya existe", "error": "Error"}[f.estado],
-        "Fecha": f.datos.get("fecha"), "Categoría": f.datos.get("categoria"), "Foco": f.datos.get("foco_objetivo"),
+        "Fecha": f.datos.get("fecha"), "Categoría": f.datos.get("categoria"), "Objetivo": f.datos.get("objetivo"),
         "RPE": f.datos.get("rpe_planificado"), "Duración": f.datos.get("duracion"), "Detalle": f.mensaje,
     } for f in filas]), hide_index=True, use_container_width=True)
     if errores:

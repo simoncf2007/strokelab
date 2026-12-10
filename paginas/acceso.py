@@ -64,16 +64,13 @@ def completar_perfil():
         apellidos = c2.text_input("Apellidos *")
         sexo = st.radio("Sexo *", ["mujer", "hombre"], format_func=str.capitalize, horizontal=True, index=None)
         fn = st.date_input("Fecha de nacimiento *", value=None, min_value=date(1940, 1, 1), max_value=date.today(), format="DD/MM/YYYY")
-        c3, c4 = st.columns(2)
-        peso = c3.number_input("Peso (kg)", min_value=20.0, max_value=200.0, value=None, step=0.5, placeholder="Opcional")
-        altura = c4.number_input("Altura (cm)", min_value=100.0, max_value=230.0, value=None, step=1.0, placeholder="Opcional")
         cat = st.selectbox("Categoría *", cats, index=None, placeholder="Elige tu categoría",
                            format_func=lambda c: f"{c['nombre']} ({c['edad_minima'] or '?'}–{c['edad_maxima'] or '?'} años)")
         objetivo = st.text_area("Objetivo de la temporada", placeholder="Ej.: entrar en la final A del Campeonato de España de Fondo")
         enviar = st.form_submit_button("Guardar perfil", type="primary", use_container_width=True)
     if enviar:
         datos = {"dni": dni, "nombre": nombre, "apellidos": apellidos, "sexo": sexo, "fecha_nacimiento": fn,
-                 "peso": peso, "altura": altura, "objetivo": objetivo, "id_categoria": cat["id_categoria"] if cat else None}
+                 "objetivo": objetivo, "id_categoria": cat["id_categoria"] if cat else None}
         if ui.ejecutar(servicios.completar_perfil, u, datos, exito="Perfil guardado"):
             auth.recargar()
             st.rerun()

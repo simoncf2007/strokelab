@@ -98,71 +98,77 @@ _t(Tabla(
      Campo("objetivo", "Objetivo", "texto_largo"),
      Campo("fecha_inicio", "Fecha de inicio", "fecha", obligatorio=True),
      Campo("fecha_fin", "Fecha de fin", "fecha", obligatorio=True),
-     Campo("id_macrociclo", "Macrociclo", "ref", obligatorio=True, ref="macrociclo")),
-    "select me.id_mesociclo, me.nombre, me.objetivo, me.fecha_inicio, me.fecha_fin, me.id_macrociclo, "
-    "ma.nombre || ' · ' || c.nombre as macrociclo, me.nombre || ' · ' || c.nombre as etiqueta "
-    "from mesociclo me join macrociclo ma using (id_macrociclo) join categoria c using (id_categoria) "
-    "where (cast(:filtro as bigint) is null or me.id_macrociclo = :filtro) order by c.nombre, me.fecha_inicio",
-    "etiqueta", filtro="id_macrociclo", columnas_lista=("nombre", "macrociclo", "fecha_inicio", "fecha_fin", "objetivo")))
+     Campo("id_categoria", "Categoría", "ref", obligatorio=True, ref="categoria")),
+    "select me.id_mesociclo, me.nombre, me.objetivo, me.fecha_inicio, me.fecha_fin, me.id_categoria, "
+    "c.nombre as categoria, me.nombre || ' · ' || c.nombre as etiqueta "
+    "from mesociclo me join categoria c using (id_categoria) "
+    "where (cast(:filtro as bigint) is null or me.id_categoria = :filtro) order by c.nombre, me.fecha_inicio",
+    "etiqueta", filtro="id_categoria", columnas_lista=("nombre", "categoria", "fecha_inicio", "fecha_fin", "objetivo")))
 
 _t(Tabla(
     "microciclo", "Microciclos", ("id_microciclo",),
     (Campo("num_semana", "Nº de semana", "entero", obligatorio=True, minimo=1),
      Campo("fecha_inicio", "Fecha de inicio", "fecha", obligatorio=True),
      Campo("fecha_fin", "Fecha de fin", "fecha", obligatorio=True),
-     Campo("id_mesociclo", "Mesociclo", "ref", obligatorio=True, ref="mesociclo")),
-    "select mi.id_microciclo, mi.num_semana, mi.fecha_inicio, mi.fecha_fin, mi.id_mesociclo, "
-    "me.nombre || ' · ' || c.nombre as mesociclo, "
+     Campo("id_categoria", "Categoría", "ref", obligatorio=True, ref="categoria")),
+    "select mi.id_microciclo, mi.num_semana, mi.fecha_inicio, mi.fecha_fin, mi.id_categoria, c.nombre as categoria, "
     "'Semana ' || mi.num_semana || ' (' || to_char(mi.fecha_inicio, 'DD/MM') || '–' || to_char(mi.fecha_fin, 'DD/MM') || ') · ' || c.nombre as etiqueta "
-    "from microciclo mi join mesociclo me using (id_mesociclo) join macrociclo ma using (id_macrociclo) "
-    "join categoria c using (id_categoria) "
-    "where (cast(:filtro as bigint) is null or mi.id_mesociclo = :filtro) order by c.nombre, mi.fecha_inicio",
-    "etiqueta", filtro="id_mesociclo", columnas_lista=("num_semana", "fecha_inicio", "fecha_fin", "mesociclo")))
+    "from microciclo mi join categoria c using (id_categoria) "
+    "where (cast(:filtro as bigint) is null or mi.id_categoria = :filtro) order by c.nombre, mi.fecha_inicio",
+    "etiqueta", filtro="id_categoria", columnas_lista=("num_semana", "fecha_inicio", "fecha_fin", "categoria")))
 
 _t(Tabla(
     "sesion", "Sesiones", ("id_sesion",),
     (Campo("fecha", "Fecha", "fecha", obligatorio=True),
-     Campo("foco_objetivo", "Foco / objetivo", obligatorio=True),
+     Campo("objetivo", "Objetivo", obligatorio=True),
      Campo("rpe_planificado", "RPE planificado (0-10)", "entero", minimo=0, maximo=10),
      Campo("duracion", "Duración (min)", "entero", minimo=1),
-     Campo("comentarios", "Comentarios", "texto_largo"),
-     Campo("id_microciclo", "Microciclo", "ref", obligatorio=True, ref="microciclo")),
-    "select v.id_sesion, v.fecha, v.foco_objetivo, v.rpe_planificado, v.duracion, v.comentarios, v.id_microciclo, "
+     Campo("id_categoria", "Categoría", "ref", obligatorio=True, ref="categoria")),
+    "select v.id_sesion, v.fecha, v.objetivo, v.rpe_planificado, v.duracion, v.id_categoria, "
     "v.categoria, 'Semana ' || v.num_semana as semana, "
-    "to_char(v.fecha, 'DD/MM/YYYY') || ' · ' || v.foco_objetivo || ' · ' || v.categoria as etiqueta "
-    "from v_sesion v where (cast(:filtro as bigint) is null or v.id_microciclo = :filtro) order by v.fecha, v.categoria",
-    "etiqueta", filtro="id_microciclo", columnas_lista=("fecha", "categoria", "foco_objetivo", "rpe_planificado", "duracion", "comentarios")))
+    "to_char(v.fecha, 'DD/MM/YYYY') || ' · ' || v.objetivo || ' · ' || v.categoria as etiqueta "
+    "from v_sesion v where (cast(:filtro as bigint) is null or v.id_categoria = :filtro) order by v.fecha, v.categoria",
+    "etiqueta", filtro="id_categoria", columnas_lista=("fecha", "categoria", "semana", "objetivo", "rpe_planificado", "duracion")))
 
 
-# Campos de cada tipo de actividad (planificada y realizada)
+# Campos PLANIFICADOS de cada tipo de actividad (tablas actividad_agua/gimnasio/carrera)
 CAMPOS_ACTIVIDAD: dict[str, tuple[Campo, ...]] = {
     "agua": (
-        Campo("distancia_km", "Distancia (km)", "decimal", minimo=0),
-        Campo("tiempo", "Tiempo (h:mm:ss)", "intervalo"),
-        Campo("velocidad_media", "Velocidad media (km/h)", "decimal", minimo=0),
-        Campo("velocidad_punta", "Velocidad punta (km/h)", "decimal", minimo=0),
-        Campo("cadencia_palada_media", "Cadencia palada media (pal/min)", "decimal", minimo=0),
-        Campo("cadencia_palada_punta", "Cadencia palada punta (pal/min)", "decimal", minimo=0),
+        Campo("series", "Series", "entero", minimo=1),
+        Campo("descanso", "Descanso", ayuda="Ej.: 2 min"),
+        Campo("ritmo", "Ritmo", ayuda="Ej.: 4:30 min/km o paladas/min"),
+        Campo("distancia_estimada_km", "Distancia estimada (km)", "decimal", minimo=0),
     ),
     "gimnasio": (
         Campo("ejercicio", "Ejercicio", obligatorio=True),
         Campo("series", "Series", "entero", minimo=1),
         Campo("repeticiones", "Repeticiones", "entero", minimo=1),
         Campo("descanso", "Descanso", ayuda="Ej.: 2 min"),
-        Campo("peso_kg", "Peso (kg)", "decimal", minimo=0),
+        Campo("porcentaje", "Porcentaje (% 1RM)", "decimal", minimo=0, maximo=100),
     ),
     "carrera": (
         Campo("tiempo_min", "Tiempo (min)", "decimal", minimo=0.1),
+    ),
+}
+TABLA_SUBTIPO = {"agua": "actividad_agua", "gimnasio": "actividad_gimnasio", "carrera": "actividad_carrera"}
+ID_SUBTIPO = {"agua": "id_actividadagua", "gimnasio": "id_actividadgimnasio", "carrera": "id_actividadcarrera"}
+NOMBRE_TIPO = {"agua": "Agua", "gimnasio": "Gimnasio", "carrera": "Carrera"}
+
+# Datos REALES de cada deportista: Deportista "realiza" cada tipo (tablas realiza_agua/gimnasio/carrera)
+CAMPOS_REALIZADA: dict[str, tuple[Campo, ...]] = {
+    "agua": (
+        Campo("distancia_km", "Distancia (km)", "decimal", minimo=0),
+        Campo("velocidad_media", "Velocidad media (km/h)", "decimal", minimo=0),
+        Campo("velocidad_punta", "Velocidad punta (km/h)", "decimal", minimo=0),
+        Campo("cadencia_palada_media", "Cadencia palada media (pal/min)", "decimal", minimo=0),
+        Campo("cadencia_palada_punta", "Cadencia palada punta (pal/min)", "decimal", minimo=0),
+    ),
+    "gimnasio": (
+        Campo("peso_kg", "Peso (kg)", "decimal", minimo=0),
+    ),
+    "carrera": (
         Campo("distancia_km", "Distancia (km)", "decimal", minimo=0),
         Campo("ritmo", "Ritmo (min/km)", ayuda="Ej.: 5:00"),
     ),
 }
-TABLA_SUBTIPO = {"agua": "actividad_agua", "gimnasio": "actividad_gimnasio", "carrera": "actividad_carrera"}
-NOMBRE_TIPO = {"agua": "Agua", "gimnasio": "Gimnasio", "carrera": "Carrera"}
-
-# En la actividad realizada, "ejercicio" lo fija el plan (no se repite)
-CAMPOS_REALIZADA = {
-    "agua": CAMPOS_ACTIVIDAD["agua"],
-    "gimnasio": tuple(c for c in CAMPOS_ACTIVIDAD["gimnasio"] if c.nombre != "ejercicio"),
-    "carrera": CAMPOS_ACTIVIDAD["carrera"],
-}
+TABLA_REALIZA = {"agua": "realiza_agua", "gimnasio": "realiza_gimnasio", "carrera": "realiza_carrera"}

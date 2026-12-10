@@ -1,0 +1,628 @@
+{
+  "entidades": [
+    {
+      "id": "e1",
+      "nombre": "Deportista",
+      "atributos": [
+        "dni",
+        "nombre",
+        "apellidos",
+        "email",
+        "sexo",
+        "fecha_nacimiento",
+        "objetivo",
+        "id_categoria"
+      ],
+      "clave": [
+        "dni"
+      ],
+      "foranea": [
+        "id_categoria"
+      ],
+      "x": 120,
+      "y": 379
+    },
+    {
+      "id": "e2",
+      "nombre": "Periodo menstrual",
+      "atributos": [
+        "id_periodo",
+        "fecha_inicio",
+        "fecha_fin",
+        "dni"
+      ],
+      "clave": [
+        "id_periodo"
+      ],
+      "foranea": [
+        "dni"
+      ],
+      "x": 192,
+      "y": 104
+    },
+    {
+      "id": "e3",
+      "nombre": "Categoría",
+      "atributos": [
+        "id_categoria",
+        "nombre",
+        "edad_minima",
+        "edad_maxima"
+      ],
+      "clave": [
+        "id_categoria"
+      ],
+      "foranea": [],
+      "x": 512,
+      "y": 379
+    },
+    {
+      "id": "e4",
+      "nombre": "Temporada",
+      "atributos": [
+        "id_temporada",
+        "nombre",
+        "fecha_inicio",
+        "fecha_fin"
+      ],
+      "clave": [
+        "id_temporada"
+      ],
+      "foranea": [],
+      "x": 896,
+      "y": 64
+    },
+    {
+      "id": "e5",
+      "nombre": "Competición",
+      "atributos": [
+        "id_competicion",
+        "nombre",
+        "fecha",
+        "lugar",
+        "distancia",
+        "id_temporada"
+      ],
+      "clave": [
+        "id_competicion"
+      ],
+      "foranea": [
+        "id_temporada"
+      ],
+      "x": 1408,
+      "y": 64
+    },
+    {
+      "id": "e6",
+      "nombre": "Macrociclo",
+      "atributos": [
+        "id_macrociclo",
+        "nombre",
+        "objetivo",
+        "fecha_inicio",
+        "fecha_fin",
+        "id_categoria"
+      ],
+      "clave": [
+        "id_macrociclo"
+      ],
+      "foranea": [
+        "id_categoria"
+      ],
+      "x": 912,
+      "y": 304
+    },
+    {
+      "id": "e7",
+      "nombre": "Mesociclo",
+      "atributos": [
+        "id_mesociclo",
+        "nombre",
+        "objetivo",
+        "fecha_inicio",
+        "fecha_fin",
+        "id_categoria"
+      ],
+      "clave": [
+        "id_mesociclo"
+      ],
+      "foranea": [
+        "id_categoria"
+      ],
+      "x": 1408,
+      "y": 336
+    },
+    {
+      "id": "e8",
+      "nombre": "Microciclo",
+      "atributos": [
+        "id_microciclo",
+        "num_semana",
+        "fecha_inicio",
+        "fecha_fin",
+        "id_categoria"
+      ],
+      "clave": [
+        "id_microciclo"
+      ],
+      "foranea": [
+        "id_categoria"
+      ],
+      "x": 1776,
+      "y": 344
+    },
+    {
+      "id": "e9",
+      "nombre": "Sesión",
+      "atributos": [
+        "id_sesion",
+        "fecha",
+        "objetivo",
+        "rpe_planificado",
+        "duracion",
+        "id_categoria"
+      ],
+      "clave": [
+        "id_sesion"
+      ],
+      "foranea": [
+        "id_categoria"
+      ],
+      "x": 896,
+      "y": 752
+    },
+    {
+      "id": "e10",
+      "nombre": "Actividad",
+      "atributos": [
+        "id_actividad",
+        "tipo",
+        "id_sesion"
+      ],
+      "clave": [
+        "id_actividad"
+      ],
+      "foranea": [
+        "id_sesion"
+      ],
+      "x": 1384,
+      "y": 680
+    },
+    {
+      "id": "e11",
+      "nombre": "Actividad agua",
+      "atributos": [
+        "id_actividadagua",
+        "series",
+        "descanso",
+        "ritmo",
+        "distancia_estimada_km",
+        "id_actividad"
+      ],
+      "clave": [
+        "id_actividadagua"
+      ],
+      "foranea": [
+        "id_actividad"
+      ],
+      "x": 1264,
+      "y": 912
+    },
+    {
+      "id": "e12",
+      "nombre": "Actividad gimnasio",
+      "atributos": [
+        "id_actividadgimnasio",
+        "ejercicio",
+        "series",
+        "repeticiones",
+        "descanso",
+        "porcentaje",
+        "id_actividad"
+      ],
+      "clave": [
+        "id_actividadgimnasio"
+      ],
+      "foranea": [
+        "id_actividad"
+      ],
+      "x": 1616,
+      "y": 912
+    },
+    {
+      "id": "e13",
+      "nombre": "Actividad carrera",
+      "atributos": [
+        "id_actividadcarrera",
+        "tiempo_min",
+        "id_actividad"
+      ],
+      "clave": [
+        "id_actividadcarrera"
+      ],
+      "foranea": [
+        "id_actividad"
+      ],
+      "x": 1856,
+      "y": 704
+    }
+  ],
+  "correspondencias": [
+    {
+      "id": "r1",
+      "nombre": "tiene",
+      "atributos": [],
+      "x": 64,
+      "y": 216,
+      "conexiones": [
+        {
+          "entidad": "e1",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e2",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "nombre": "forma parte",
+      "atributos": [],
+      "x": 328,
+      "y": 304,
+      "conexiones": [
+        {
+          "entidad": "e1",
+          "cardinalidad": "N",
+          "obligatoria": true
+        },
+        {
+          "entidad": "e3",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "nombre": "realiza",
+      "atributos": [
+        "id_categoria",
+        "id_temporada"
+      ],
+      "x": 456,
+      "y": 152,
+      "conexiones": [
+        {
+          "entidad": "e3",
+          "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e4",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ],
+      "clave": [
+        "id_categoria",
+        "id_temporada"
+      ],
+      "foranea": [
+        "id_categoria",
+        "id_temporada"
+      ]
+    },
+    {
+      "id": "r4",
+      "nombre": "se celebran",
+      "atributos": [],
+      "x": 1144,
+      "y": 64,
+      "conexiones": [
+        {
+          "entidad": "e4",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e5",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r5",
+      "nombre": "tiene",
+      "atributos": [],
+      "x": 680,
+      "y": 304,
+      "conexiones": [
+        {
+          "entidad": "e3",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e6",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r6",
+      "nombre": "tiene",
+      "atributos": [],
+      "x": 1040,
+      "y": 440,
+      "conexiones": [
+        {
+          "entidad": "e3",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e7",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r7",
+      "nombre": "tiene",
+      "atributos": [],
+      "x": 984,
+      "y": 544,
+      "conexiones": [
+        {
+          "entidad": "e3",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e8",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r8",
+      "nombre": "tiene",
+      "atributos": [],
+      "x": 744,
+      "y": 624,
+      "conexiones": [
+        {
+          "entidad": "e3",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e9",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r9",
+      "nombre": "contiene",
+      "atributos": [],
+      "x": 1152,
+      "y": 680,
+      "conexiones": [
+        {
+          "entidad": "e9",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e10",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r10",
+      "nombre": "es de tipo",
+      "atributos": [],
+      "x": 1264,
+      "y": 776,
+      "conexiones": [
+        {
+          "entidad": "e10",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e11",
+          "cardinalidad": "1",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r11",
+      "nombre": "es de tipo",
+      "atributos": [],
+      "x": 1464,
+      "y": 792,
+      "conexiones": [
+        {
+          "entidad": "e10",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e12",
+          "cardinalidad": "1",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r12",
+      "nombre": "es de tipo",
+      "atributos": [],
+      "x": 1648,
+      "y": 720,
+      "conexiones": [
+        {
+          "entidad": "e10",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e13",
+          "cardinalidad": "1",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "r13",
+      "nombre": "realiza",
+      "atributos": [
+        "dni",
+        "id_sesion",
+        "rpe_real",
+        "valoracion_fatiga",
+        "calidad_sueno",
+        "estres",
+        "estado",
+        "color_estado",
+        "indicadores_sobrecarga",
+        "notas_recuperacion"
+      ],
+      "x": 416,
+      "y": 616,
+      "conexiones": [
+        {
+          "entidad": "e1",
+          "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e9",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ],
+      "clave": [
+        "dni",
+        "id_sesion"
+      ],
+      "foranea": [
+        "dni",
+        "id_sesion"
+      ]
+    },
+    {
+      "id": "r14",
+      "nombre": "realiza",
+      "atributos": [
+        "dni",
+        "id_actividadagua",
+        "distancia_km",
+        "velocidad_media",
+        "velocidad_punta",
+        "cadencia_palada_media",
+        "cadencia_palada_punta",
+        "datos_gps"
+      ],
+      "x": 240,
+      "y": 864,
+      "conexiones": [
+        {
+          "entidad": "e1",
+          "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e11",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ],
+      "clave": [
+        "dni",
+        "id_actividadagua"
+      ],
+      "foranea": [
+        "dni",
+        "id_actividadagua"
+      ]
+    },
+    {
+      "id": "r15",
+      "nombre": "realiza",
+      "atributos": [
+        "dni",
+        "id_actividadgimnasio",
+        "peso_kg"
+      ],
+      "x": 544,
+      "y": 1128,
+      "conexiones": [
+        {
+          "entidad": "e1",
+          "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e12",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ],
+      "clave": [
+        "dni",
+        "id_actividadgimnasio"
+      ],
+      "foranea": [
+        "dni",
+        "id_actividadgimnasio"
+      ]
+    },
+    {
+      "id": "r16",
+      "nombre": "realiza",
+      "atributos": [
+        "dni",
+        "id_actividadcarrera",
+        "distancia_km",
+        "ritmo"
+      ],
+      "x": 2048,
+      "y": 1024,
+      "conexiones": [
+        {
+          "entidad": "e1",
+          "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "e13",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ],
+      "clave": [
+        "dni",
+        "id_actividadcarrera"
+      ],
+      "foranea": [
+        "dni",
+        "id_actividadcarrera"
+      ]
+    }
+  ]
+}

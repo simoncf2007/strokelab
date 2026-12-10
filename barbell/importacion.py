@@ -3,8 +3,9 @@
 Flujo: leer → validar fila a fila → vista previa → guardar solo las filas
 "nueva" (las que ya existen se omiten, así reintentar no crea duplicados).
 
-Columnas obligatorias: fecha, categoria, foco_objetivo
-Opcionales:            rpe_planificado, duracion, comentarios
+Columnas obligatorias: fecha, categoria, objetivo
+Opcionales:            rpe_planificado, duracion
+(Se acepta también la cabecera antigua «foco_objetivo» en lugar de «objetivo».)
 Separador: ';' o ','.  Fechas: AAAA-MM-DD o DD/MM/AAAA.
 """
 from __future__ import annotations
@@ -15,8 +16,9 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Callable
 
-OBLIGATORIAS = ("fecha", "categoria", "foco_objetivo")
-OPCIONALES = ("rpe_planificado", "duracion", "comentarios")
+OBLIGATORIAS = ("fecha", "categoria", "objetivo")
+OPCIONALES = ("rpe_planificado", "duracion")
+SINONIMOS = {"foco_objetivo": "objetivo"}
 
 
 @dataclass
@@ -25,7 +27,7 @@ class FilaImportada:
     datos: dict = field(default_factory=dict)
     estado: str = "nueva"            # 'nueva' | 'existe' | 'error'
     mensaje: str = ""
-    id_microciclo: int | None = None
+    id_categoria: int | None = None
 
 
 def _fecha(texto: str) -> date:
@@ -61,28 +63,27 @@ def leer_csv(contenido: bytes | str) -> list[dict]:
     except csv.Error:
         dialecto = csv.excel
     lector = csv.DictReader(io.StringIO(texto), dialect=dialecto)
-    cabecera = [c.strip().lower() for c in (lector.fieldnames or [])]
+    cabecera = [SINONIMOS.get(c.strip().lower(), c.strip().lower()) for c in (lector.fieldnames or [])]
     faltan = [c for c in OBLIGATORIAS if c not in cabecera]
     if faltan:
         raise ValueError(f"Faltan columnas obligatorias: {', '.join(faltan)}. La primera fila debe ser: "
                          f"{';'.join(OBLIGATORIAS + OPCIONALES)}")
     filas = []
     for fila in lector:
-        filas.append({(k or "").strip().lower(): (v or "").strip() for k, v in fila.items()})
+        filas.append({SINONIMOS.get((k or "").strip().lower(), (k or "").strip().lower()): (v or "").strip()
+                      for k, v in fila.items()})
     return filas
 
 
 def validar_sesiones(
     filas: list[dict],
     categorias: dict[str, int],
-    buscar_microciclo: Callable[[int, date], int | None],
     existe_sesion: Callable[[int, date, str], bool],
 ) -> list[FilaImportada]:
     """Valida cada fila. No escribe nada.
 
     categorias: nombre en minúsculas → id_categoria
-    buscar_microciclo(id_categoria, fecha) → id_microciclo o None
-    existe_sesion(id_microciclo, fecha, foco) → True si ya está guardada
+    existe_sesion(id_categoria, fecha, objetivo) → True si ya está guardada
     """
     resultado: list[FilaImportada] = []
     vistas: set[tuple] = set()
@@ -96,22 +97,18 @@ def validar_sesiones(
             id_cat = categorias.get(nombre_cat.lower())
             if id_cat is None:
                 raise ValueError(f"la categoría «{nombre_cat}» no existe (créala antes en Planificación)")
-            foco = f.get("foco_objetivo", "").strip()
-            if not foco:
-                raise ValueError("falta el foco/objetivo de la sesión")
+            objetivo = f.get("objetivo", "").strip()
+            if not objetivo:
+                raise ValueError("falta el objetivo de la sesión")
             rpe = _entero(f.get("rpe_planificado", ""), "RPE planificado", 0, 10)
             dur = _entero(f.get("duracion", ""), "Duración", 1)
-            micro = buscar_microciclo(id_cat, fecha)
-            if micro is None:
-                raise ValueError(f"no hay ningún microciclo de {nombre_cat} que incluya el {fecha:%d/%m/%Y} "
-                                 "(créalo o genera las semanas del mesociclo)")
-            r.id_microciclo = micro
-            r.datos = {"fecha": fecha, "foco_objetivo": foco, "rpe_planificado": rpe, "duracion": dur,
-                       "comentarios": f.get("comentarios") or None, "categoria": nombre_cat}
-            clave = (micro, fecha, foco.lower())
+            r.id_categoria = id_cat
+            r.datos = {"fecha": fecha, "objetivo": objetivo, "rpe_planificado": rpe, "duracion": dur,
+                       "categoria": nombre_cat}
+            clave = (id_cat, fecha, objetivo.lower())
             if clave in vistas:
                 r.estado, r.mensaje = "existe", "repetida dentro del mismo archivo; se guardará una sola vez"
-            elif existe_sesion(micro, fecha, foco):
+            elif existe_sesion(id_cat, fecha, objetivo):
                 r.estado, r.mensaje = "existe", "ya estaba guardada; no se duplicará"
             vistas.add(clave)
         except ValueError as e:

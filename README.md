@@ -27,7 +27,7 @@ barbell/                   ← lógica (sin interfaz)
   servicios.py               permisos + reglas + transacciones
 paginas/                   ← interfaz Streamlit (acceso, deportista, entrenador, planificación, temporada)
 db/
-  migraciones/0001_….sql     migraciones (fuente de verdad)
+  migraciones/000N_….sql     migraciones (fuente de verdad): 0001 inicial, 0002 modelo E-C v2
   crear_base.sql             base nueva = todas las migraciones (generado)
   datos_prueba.sql           datos FICTICIOS de planificación
 tests/                     ← pruebas (reglas, importación, servicios con base de datos)
@@ -74,7 +74,7 @@ Las pruebas con base de datos se activan con `BARBELL_TEST_PSQL` y deben apuntar
 
 ## Cambios en la base de datos
 
-No edites tablas a mano en producción. Crea una migración nueva `db/migraciones/0002_descripcion.sql`, con su comprobación de «ya aplicada» y su `insert into migraciones_aplicadas`. Después ejecuta `python scripts/generar_crear_base.py` y aplica solo la migración nueva en Supabase.
+No edites tablas a mano en producción. Crea una migración nueva `db/migraciones/0003_descripcion.sql`, con su comprobación de «ya aplicada» y su `insert into migraciones_aplicadas`. Después ejecuta `python scripts/generar_crear_base.py` y aplica solo la migración nueva en Supabase.
 Antes de una migración que borre datos, descarga una copia (Supabase → Database → Backups o `pg_dump`).
 
 Más detalles del modelo: `docs/modelo_y_decisiones.md`.

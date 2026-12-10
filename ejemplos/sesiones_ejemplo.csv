@@ -1,5 +1,5 @@
-fecha;categoria;foco_objetivo;rpe_planificado;duracion;comentarios
-2026-12-14;Juvenil;Aeróbico extensivo + fuerza;6;110;12 km continuos y fuerza de tren superior
-2026-12-15;Juvenil;Técnica de palada;5;90;Series técnicas de 500 m
-2026-12-16;Juvenil;Carrera + fuerza;6;90;
-2026-12-14;Cadete;Aeróbico extensivo + fuerza;5;100;
+fecha;categoria;objetivo;rpe_planificado;duracion
+2026-12-14;Juvenil;Aeróbico extensivo + fuerza;6;110
+2026-12-15;Juvenil;Técnica de palada;5;90
+2026-12-16;Juvenil;Carrera + fuerza;6;90
+2026-12-14;Cadete;Aeróbico extensivo + fuerza;5;100

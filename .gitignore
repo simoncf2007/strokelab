@@ -31,3 +31,6 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+
+# Copias que la app de Claude deja en la carpeta (no forman parte del proyecto)
+Claude outputs/

@@ -40,7 +40,7 @@ def _panel_grupo(u):
     if datos["sesiones_hoy"]:
         with st.expander("Sesiones planificadas hoy", expanded=False):
             for s in datos["sesiones_hoy"]:
-                st.write(f"**{s['categoria']}** · {s['foco_objetivo']} · RPE {s['rpe_planificado'] or '—'} · {s['duracion'] or '—'} min")
+                st.write(f"**{s['categoria']}** · {s['objetivo']} · RPE {s['rpe_planificado'] or '—'} · {s['duracion'] or '—'} min")
 
     st.subheader("Deportistas · por prioridad")
     if not vis:
@@ -50,7 +50,7 @@ def _panel_grupo(u):
             c1, c2 = st.columns([3, 1])
             c1.markdown(f"**{d['nombre']} {d['apellidos']}** &nbsp; {ui.chip(d['color_estado'])}", unsafe_allow_html=True)
             if d["fecha"]:
-                c1.caption(f"{d['categoria']} · {ui.fecha_txt(d['fecha'])} · {d['foco_objetivo']} · RPE {d['rpe_real']} de {d['rpe_planificado'] if d['rpe_planificado'] is not None else '—'}"
+                c1.caption(f"{d['categoria']} · {ui.fecha_txt(d['fecha'])} · {d['objetivo']} · RPE {d['rpe_real']} de {d['rpe_planificado'] if d['rpe_planificado'] is not None else '—'}"
                            + (f" · {', '.join(d['indicadores_sobrecarga'])}" if d["indicadores_sobrecarga"] else ""))
             else:
                 c1.caption(f"{d['categoria']} · sin feedback en los últimos 7 días")
@@ -80,12 +80,12 @@ def ficha():
     d, hist = f["deportista"], f["historial"]
 
     st.markdown(f"### {d['nombre']} {d['apellidos']}")
-    st.caption(f"{d['categoria']} · {d['sexo'].capitalize()} · {reglas.edad(d['fecha_nacimiento'])} años · "
-               f"{ui.num(d['peso'], ' kg')} · {ui.num(d['altura'], ' cm')}")
+    st.caption(f"{d['categoria']} · {d['sexo'].capitalize()} · {reglas.edad(d['fecha_nacimiento'])} años"
+               + (f" · Objetivo: {d['objetivo']}" if d.get("objetivo") else ""))
 
     if hist:
         h = hist[0]
-        ui.tarjeta_semaforo(h["color_estado"], f"Último feedback: {ui.fecha_txt(h['fecha'], True)} · {h['foco_objetivo']}",
+        ui.tarjeta_semaforo(h["color_estado"], f"Último feedback: {ui.fecha_txt(h['fecha'], True)} · {h['objetivo']}",
                             h["indicadores_sobrecarga"])
         c = st.columns(5)
         c[0].metric("RPE real/plan", f"{h['rpe_real']}/{h['rpe_planificado'] if h['rpe_planificado'] is not None else '—'}")
@@ -106,7 +106,7 @@ def ficha():
 
         st.subheader("Historial de feedback")
         st.dataframe(pd.DataFrame([{
-            "Fecha": x["fecha"], "Sesión": x["foco_objetivo"], "Semáforo": ui.NOMBRE_COLOR[x["color_estado"]],
+            "Fecha": x["fecha"], "Sesión": x["objetivo"], "Semáforo": ui.NOMBRE_COLOR[x["color_estado"]],
             "RPE real": x["rpe_real"], "RPE plan.": x["rpe_planificado"], "Fatiga": x["valoracion_fatiga"],
             "Sueño": x["calidad_sueno"], "Estrés": x["estres"], "Estado": x["estado"], "Notas": x["notas_recuperacion"],
         } for x in hist]), hide_index=True, use_container_width=True,
@@ -114,7 +114,7 @@ def ficha():
 
         st.subheader("Datos reales de una sesión")
         sid = st.selectbox("Sesión", [x["id_sesion"] for x in hist],
-                           format_func=lambda i: next(f"{ui.fecha_txt(x['fecha'], True)} · {x['foco_objetivo']}" for x in hist if x["id_sesion"] == i))
+                           format_func=lambda i: next(f"{ui.fecha_txt(x['fecha'], True)} · {x['objetivo']}" for x in hist if x["id_sesion"] == i))
         _realizadas(u, dni, sid)
     else:
         ui.tarjeta_semaforo(None, "Este deportista todavía no ha enviado feedback.")
@@ -152,15 +152,15 @@ def _realizadas(u, dni: str, id_sesion: int):
             st.write(f"**{nombre}:** sin datos reales")
             continue
         if a["tipo"] == "agua":
-            txt = (f"{ui.num(real['distancia_km'], ' km')} · {reglas.intervalo_a_texto(real['tiempo'])} · vel. media "
-                   f"{ui.num(real['velocidad_media'])} km/h · punta {ui.num(real['velocidad_punta'])} · cadencia "
+            txt = (f"{ui.num(real['distancia_km'], ' km')} · vel. media {ui.num(real['velocidad_media'])} km/h · "
+                   f"punta {ui.num(real['velocidad_punta'])} · cadencia "
                    f"{ui.num(real['cadencia_palada_media'])}/{ui.num(real['cadencia_palada_punta'])}")
         elif a["tipo"] == "gimnasio":
-            txt = f"{real['series'] or '?'}×{real['repeticiones'] or '?'} · {ui.num(real['peso_kg'], ' kg')} · desc. {real['descanso'] or '—'}"
+            txt = f"peso {ui.num(real['peso_kg'], ' kg')}"
         else:
-            txt = f"{ui.num(real['distancia_km'], ' km')} · {ui.num(real['tiempo_min'], ' min')} · ritmo {real['ritmo'] or '—'}"
-        st.write(f"**{nombre}** ({'Garmin' if real['origen'] == 'garmin' else 'manual'}): {txt}")
-        if real.get("archivo_gps") and st.button("Preparar descarga del GPS", key=f"gps_{dni}_{a['id_actividad']}"):
+            txt = f"{ui.num(real['distancia_km'], ' km')} · ritmo {real['ritmo'] or '—'}"
+        st.write(f"**{nombre}**: {txt}")
+        if real.get("datos_gps") and st.button("Preparar descarga del GPS", key=f"gps_{dni}_{a['id_actividad']}"):
             res = ui.ejecutar(servicios.descargar_gps, u, dni, a["id_actividad"])
             if res:
                 st.download_button("Descargar archivo GPS", res[1], file_name=res[0], key=f"dl_{dni}_{a['id_actividad']}")

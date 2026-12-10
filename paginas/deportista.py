@@ -52,9 +52,7 @@ def inicio():
         else:
             es_hoy = p["fecha"] == date.today()
             st.subheader("Sesión de hoy" if es_hoy else f"Próxima sesión · {ui.fecha_txt(p['fecha'], True)}")
-            st.markdown(f"**{p['foco_objetivo']}**")
-            if p["comentarios"]:
-                st.caption(p["comentarios"])
+            st.markdown(f"**{p['objetivo']}**")
             c1, c2, c3 = st.columns(3)
             c1.metric("RPE planificado", p["rpe_planificado"] if p["rpe_planificado"] is not None else "—")
             c2.metric("Duración", f"{p['duracion']} min" if p["duracion"] else "—")
@@ -65,15 +63,21 @@ def inicio():
                 etiqueta = "Ver o cambiar mi feedback" if datos["feedback_proxima"] else "Registrar la sesión y el feedback"
                 if st.button(etiqueta, use_container_width=True, type="secondary" if datos["feedback_proxima"] else "primary"):
                     _ir_a_sesion(p["id_sesion"])
-            st.caption(f"{p['macrociclo']} · {p['mesociclo']} · Semana {p['num_semana']}")
+            st.caption(_ciclos_txt(p))
     st.metric("Tu carga de los últimos 7 días (RPE × min)", f"{datos['carga_7d']:,} UA".replace(",", "."))
+
+
+def _ciclos_txt(s: dict) -> str:
+    """Macrociclo · mesociclo · semana de la sesión (se deducen por la fecha; puede faltar alguno)."""
+    partes = [s.get("macrociclo"), s.get("mesociclo"), f"Semana {s['num_semana']}" if s.get("num_semana") else None]
+    return " · ".join(p for p in partes if p) or s.get("categoria", "")
 
 
 def _resumen_actividad(a: dict) -> str:
     if a["tipo"] == "agua":
-        return f"Agua {ui.num(a['agua_distancia_km'], ' km')}"
+        return f"Agua {ui.num(a['distancia_estimada_km'], ' km')}"
     if a["tipo"] == "carrera":
-        return f"Carrera {ui.num(a['carrera_distancia_km'], ' km')}"
+        return f"Carrera {ui.num(a['tiempo_min'], ' min')}"
     return f"{a['ejercicio']} {a['series'] or '?'}×{a['repeticiones'] or '?'}"
 
 
@@ -93,7 +97,7 @@ def sesiones():
     def etiqueta(s):
         f = fb.get(s["id_sesion"])
         estado = ui.NOMBRE_COLOR[f["color_estado"]] if f else ("próxima" if s["fecha"] > hoy else "PENDIENTE")
-        return f"{ui.fecha_txt(s['fecha'], True)} · {s['foco_objetivo']} · {estado}"
+        return f"{ui.fecha_txt(s['fecha'], True)} · {s['objetivo']} · {estado}"
 
     ids = [s["id_sesion"] for s in lista]
     elegida = st.session_state.get("sesion_elegida")
@@ -111,13 +115,11 @@ def _detalle(u, id_sesion: int):
         return
     s = d["sesion"]
     with st.container(border=True):
-        st.markdown(f"### {s['foco_objetivo']}")
-        st.caption(f"{ui.fecha_txt(s['fecha'], True)} · {s['macrociclo']} · {s['mesociclo']} · Semana {s['num_semana']}")
+        st.markdown(f"### {s['objetivo']}")
+        st.caption(f"{ui.fecha_txt(s['fecha'], True)} · {_ciclos_txt(s)}")
         c1, c2 = st.columns(2)
         c1.metric("RPE planificado", s["rpe_planificado"] if s["rpe_planificado"] is not None else "—")
         c2.metric("Duración", f"{s['duracion']} min" if s["duracion"] else "—")
-        if s["comentarios"]:
-            st.write(s["comentarios"])
 
     futura = s["fecha"] > date.today()
     st.subheader("Actividades")
@@ -135,22 +137,19 @@ def _detalle(u, id_sesion: int):
 
 def _plan_texto(a: dict) -> str:
     if a["tipo"] == "agua":
-        return (f"Plan: {ui.num(a['agua_distancia_km'], ' km')} · {reglas.intervalo_a_texto(a['tiempo'])} · "
-                f"vel. media {ui.num(a['velocidad_media'])} km/h · cadencia {ui.num(a['cadencia_palada_media'])}")
+        return (f"Plan: {a['series'] or '?'} series · {ui.num(a['distancia_estimada_km'], ' km')} estimados · "
+                f"ritmo {a['ritmo'] or '—'} · desc. {a['descanso'] or '—'}")
     if a["tipo"] == "gimnasio":
-        return f"Plan: {a['ejercicio']} · {a['series'] or '?'}×{a['repeticiones'] or '?'} · {ui.num(a['peso_kg'], ' kg')} · desc. {a['descanso'] or '—'}"
-    return f"Plan: {ui.num(a['carrera_distancia_km'], ' km')} · {ui.num(a['tiempo_min'], ' min')} · ritmo {a['ritmo'] or '—'}"
+        return (f"Plan: {a['ejercicio']} · {a['series'] or '?'}×{a['repeticiones'] or '?'} · "
+                f"{ui.num(a['porcentaje'], ' %')} · desc. {a['descanso'] or '—'}")
+    return f"Plan: {ui.num(a['tiempo_min'], ' min')} de carrera"
 
 
 def _valores_plan(a: dict) -> dict:
-    """Valores planificados con los nombres de la actividad realizada (para «Hecho tal cual»)."""
-    if a["tipo"] == "agua":
-        return {"distancia_km": a["agua_distancia_km"], "tiempo": reglas.intervalo_a_texto(a["tiempo"]) if a["tiempo"] else None,
-                "velocidad_media": a["velocidad_media"], "velocidad_punta": a["velocidad_punta"],
-                "cadencia_palada_media": a["cadencia_palada_media"], "cadencia_palada_punta": a["cadencia_palada_punta"]}
-    if a["tipo"] == "gimnasio":
-        return {"series": a["series"], "repeticiones": a["repeticiones"], "descanso": a["descanso"], "peso_kg": a["peso_kg"]}
-    return {"tiempo_min": a["tiempo_min"], "distancia_km": a["carrera_distancia_km"], "ritmo": a["ritmo"]}
+    """Lo que se puede copiar del plan a los datos reales (para «Hecho tal cual»)."""
+    if a["tipo"] == "agua" and a.get("distancia_estimada_km") is not None:
+        return {"distancia_km": a["distancia_estimada_km"]}
+    return {}
 
 
 def _actividad(u, a: dict, real: dict | None, futura: bool):
@@ -161,25 +160,23 @@ def _actividad(u, a: dict, real: dict | None, futura: bool):
         if futura:
             return
         clave = f"real_{a['id_actividad']}"
-        if not real and st.button("Hecho tal cual lo planificado", key=f"{clave}_igual"):
-            if ui.ejecutar(servicios.guardar_actividad_realizada, u, a["id_actividad"], _valores_plan(a), exito="Datos guardados"):
+        copia = _valores_plan(a)
+        if not real and copia and st.button("Hecho tal cual lo planificado", key=f"{clave}_igual"):
+            if ui.ejecutar(servicios.guardar_actividad_realizada, u, a["id_actividad"], copia, exito="Datos guardados"):
                 st.rerun()
         with st.form(clave):
             st.caption("Datos reales (deja vacío lo que no sepas):")
             valores = {c.nombre: ui.campo(c, (real or {}).get(c.nombre), clave) for c in CAMPOS_REALIZADA[a["tipo"]]}
-            origen = st.radio("Origen de los datos", ["manual", "garmin"], horizontal=True,
-                              index=1 if real and real["origen"] == "garmin" else 0,
-                              format_func=lambda o: "Introducidos a mano" if o == "manual" else "Garmin", key=f"{clave}_origen")
             archivo = None
             if a["tipo"] == "agua":
-                if real and real.get("archivo_gps"):
+                if real and real.get("datos_gps"):
                     st.caption("Ya hay un archivo GPS guardado (si subes otro, lo sustituye).")
-                archivo = st.file_uploader("Archivo GPS (.gpx, .fit, .tcx o .csv, máx. 10 MB)", type=["gpx", "fit", "tcx", "csv"], key=f"{clave}_gps")
+                archivo = st.file_uploader("Datos GPS (.gpx, .fit, .tcx o .csv, máx. 10 MB)", type=["gpx", "fit", "tcx", "csv"], key=f"{clave}_gps")
             if st.form_submit_button("Guardar datos reales", use_container_width=True):
                 arch = (archivo.name, archivo.getvalue()) if archivo else None
-                if ui.ejecutar(servicios.guardar_actividad_realizada, u, a["id_actividad"], valores, origen, arch, exito="Datos guardados"):
+                if ui.ejecutar(servicios.guardar_actividad_realizada, u, a["id_actividad"], valores, arch, exito="Datos guardados"):
                     st.rerun()
-        if real and real.get("archivo_gps"):
+        if real and real.get("datos_gps"):
             if st.button("Preparar descarga del GPS", key=f"{clave}_prep"):
                 r = ui.ejecutar(servicios.descargar_gps, u, u.dni, a["id_actividad"])
                 if r:
@@ -257,11 +254,8 @@ def perfil():
             st.markdown(f"**{k}:** {v}")
         st.caption("Para cambiar estos datos, habla con tu entrenador.")
     with st.form("perfil_editar"):
-        c1, c2 = st.columns(2)
-        peso = c1.number_input("Peso (kg)", min_value=20.0, max_value=200.0, value=float(d["peso"]) if d["peso"] else None, step=0.5)
-        altura = c2.number_input("Altura (cm)", min_value=100.0, max_value=230.0, value=float(d["altura"]) if d["altura"] else None, step=1.0)
         objetivo = st.text_area("Objetivo", value=d["objetivo"] or "")
         if st.form_submit_button("Guardar cambios", type="primary"):
-            if ui.ejecutar(servicios.actualizar_mi_perfil, u, peso, altura, objetivo, exito="Datos actualizados"):
+            if ui.ejecutar(servicios.actualizar_mi_perfil, u, objetivo, exito="Datos actualizados"):
                 auth.recargar()
                 st.rerun()

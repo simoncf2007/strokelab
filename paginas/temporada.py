@@ -1,4 +1,4 @@
-"""Temporada: temporadas, macro → meso → microciclos y competiciones de una categoría."""
+"""Temporada: temporadas, macro, meso y microciclos (ordenados por fechas) y competiciones de una categoría."""
 from __future__ import annotations
 
 from datetime import date

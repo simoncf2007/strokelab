@@ -90,36 +90,40 @@ class Semanas(unittest.TestCase):
 
 
 class Importacion(unittest.TestCase):
-    CSV = ("fecha;categoria;foco_objetivo;rpe_planificado;duracion;comentarios\n"
-           "2026-12-14;Juvenil;Aeróbico;6;110;ok\n"
-           "14/12/2026;juvenil;Aeróbico;6;110;repetida en el archivo\n"
-           "2026-12-15;Juvenil;Técnica;5;90;ya guardada\n"
-           "2026-12-16;Infantil;Fuerza;5;60;categoría inexistente\n"
-           "2026-12-17;Juvenil;Umbral;12;60;rpe mal\n"
-           "2027-12-17;Juvenil;Umbral;6;60;sin microciclo\n"
-           "fecha mala;Juvenil;X;6;60;\n")
+    CSV = ("fecha;categoria;objetivo;rpe_planificado;duracion\n"
+           "2026-12-14;Juvenil;Aeróbico;6;110\n"
+           "14/12/2026;juvenil;Aeróbico;6;110\n"          # repetida en el archivo
+           "2026-12-15;Juvenil;Técnica;5;90\n"            # ya guardada
+           "2026-12-16;Infantil;Fuerza;5;60\n"            # categoría inexistente
+           "2026-12-17;Juvenil;Umbral;12;60\n"            # RPE mal
+           "2026-12-18;Juvenil;;6;60\n"                   # sin objetivo
+           "fecha mala;Juvenil;X;6;60\n")
 
     def test_estados(self):
         filas = importacion.validar_sesiones(
             importacion.leer_csv(self.CSV.encode("utf-8")),
             {"juvenil": 1},
-            lambda c, f: 10 if f.year == 2026 else None,
-            lambda m, f, foco: foco == "Técnica",
+            lambda c, f, objetivo: objetivo == "Técnica",
         )
         estados = [(f.numero, f.estado) for f in filas]
         self.assertEqual(estados, [(2, "nueva"), (3, "existe"), (4, "existe"), (5, "error"), (6, "error"), (7, "error"), (8, "error")])
+        self.assertEqual(filas[0].id_categoria, 1)
         self.assertIn("Infantil", filas[3].mensaje)
         self.assertIn("RPE", filas[4].mensaje)
-        self.assertIn("microciclo", filas[5].mensaje)
+        self.assertIn("objetivo", filas[5].mensaje)
         self.assertTrue(filas[6].mensaje.startswith("Fila 8"))
 
     def test_falta_columna(self):
         with self.assertRaises(ValueError):
-            importacion.leer_csv("fecha;foco_objetivo\n2026-12-14;x\n")
+            importacion.leer_csv("fecha;objetivo\n2026-12-14;x\n")
 
     def test_coma_como_separador(self):
-        filas = importacion.leer_csv("fecha,categoria,foco_objetivo\n2026-12-14,Juvenil,Aeróbico\n")
+        filas = importacion.leer_csv("fecha,categoria,objetivo\n2026-12-14,Juvenil,Aeróbico\n")
         self.assertEqual(filas[0]["categoria"], "Juvenil")
+
+    def test_cabecera_antigua_foco_objetivo(self):
+        filas = importacion.leer_csv("fecha;categoria;foco_objetivo\n2026-12-14;Juvenil;Aeróbico\n")
+        self.assertEqual(filas[0]["objetivo"], "Aeróbico")
 
 
 if __name__ == "__main__":

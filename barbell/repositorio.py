@@ -10,7 +10,7 @@ from datetime import date
 
 from sqlalchemy import text
 
-from barbell.esquema import CAMPOS_ACTIVIDAD, CAMPOS_REALIZADA, TABLA_SUBTIPO, TABLAS
+from barbell.esquema import CAMPOS_ACTIVIDAD, CAMPOS_REALIZADA, ID_SUBTIPO, TABLA_REALIZA, TABLA_SUBTIPO, TABLAS
 
 
 def _todas(conn, sql: str, **p) -> list[dict]:
@@ -49,14 +49,13 @@ def dni_existe(conn, dni: str) -> bool:
 
 def crear_deportista(conn, d: dict) -> None:
     conn.execute(text("""
-        insert into deportista (dni, user_id, nombre, apellidos, email, sexo, fecha_nacimiento, peso, altura, objetivo, id_categoria)
-        values (:dni, cast(:user_id as uuid), :nombre, :apellidos, :email, :sexo, :fecha_nacimiento, :peso, :altura, :objetivo, :id_categoria)
+        insert into deportista (dni, user_id, nombre, apellidos, email, sexo, fecha_nacimiento, objetivo, id_categoria)
+        values (:dni, cast(:user_id as uuid), :nombre, :apellidos, :email, :sexo, :fecha_nacimiento, :objetivo, :id_categoria)
     """), d)
 
 
-def actualizar_perfil(conn, dni: str, peso, altura, objetivo) -> None:
-    conn.execute(text("update deportista set peso = :p, altura = :a, objetivo = :o where dni = :dni"),
-                 {"p": peso, "a": altura, "o": objetivo, "dni": dni})
+def actualizar_perfil(conn, dni: str, objetivo) -> None:
+    conn.execute(text("update deportista set objetivo = :o where dni = :dni"), {"o": objetivo, "dni": dni})
 
 
 def cambiar_categoria(conn, dni: str, id_categoria: int) -> None:
@@ -88,10 +87,10 @@ def proxima_sesion(conn, id_categoria: int, desde: date) -> dict | None:
 def actividades(conn, id_sesion: int) -> list[dict]:
     return _todas(conn, """
         select a.id_actividad, a.tipo,
-               ag.distancia_km as agua_distancia_km, ag.tiempo, ag.velocidad_media, ag.velocidad_punta,
-               ag.cadencia_palada_media, ag.cadencia_palada_punta,
-               gi.ejercicio, gi.series, gi.repeticiones, gi.descanso, gi.peso_kg,
-               ca.tiempo_min, ca.distancia_km as carrera_distancia_km, ca.ritmo
+               ag.id_actividadagua, ag.distancia_estimada_km, ag.ritmo,
+               gi.id_actividadgimnasio, gi.ejercicio, gi.repeticiones, gi.porcentaje,
+               coalesce(ag.series, gi.series) as series, coalesce(ag.descanso, gi.descanso) as descanso,
+               ca.id_actividadcarrera, ca.tiempo_min
         from actividad a
         left join actividad_agua     ag on ag.id_actividad = a.id_actividad
         left join actividad_gimnasio gi on gi.id_actividad = a.id_actividad
@@ -127,11 +126,11 @@ def borrar_actividad(conn, id_actividad: int) -> None:
 
 
 def _param(columna: str) -> str:
-    return f"cast(:{columna} as interval)" if columna == "tiempo" else f":{columna}"
+    return f":{columna}"
 
 
 # ---------------------------------------------------------------------
-# FEEDBACK (realiza) Y DATOS REALES (actividad_realizada)
+# FEEDBACK (realiza) Y DATOS REALES (realiza_agua / realiza_gimnasio / realiza_carrera)
 # ---------------------------------------------------------------------
 def feedback(conn, dni: str, id_sesion: int) -> dict | None:
     return _una(conn, "select * from realiza where dni = :dni and id_sesion = :s", dni=dni, s=id_sesion)
@@ -162,7 +161,7 @@ def feedback_por_sesion(conn, dni: str, desde: date, hasta: date) -> dict[int, d
 
 def ultimo_feedback(conn, dni: str) -> dict | None:
     return _una(conn, """
-        select r.*, s.fecha, s.rpe_planificado, s.duracion, s.foco_objetivo
+        select r.*, s.fecha, s.rpe_planificado, s.duracion, s.objetivo
         from realiza r join sesion s using (id_sesion) where r.dni = :dni
         order by s.fecha desc, r.actualizado_en desc limit 1
     """, dni=dni)
@@ -170,7 +169,7 @@ def ultimo_feedback(conn, dni: str) -> dict | None:
 
 def historial_feedback(conn, dni: str, limite: int = 20) -> list[dict]:
     return _todas(conn, """
-        select r.*, s.fecha, s.rpe_planificado, s.duracion, s.foco_objetivo
+        select r.*, s.fecha, s.rpe_planificado, s.duracion, s.objetivo
         from realiza r join sesion s using (id_sesion) where r.dni = :dni
         order by s.fecha desc limit :l
     """, dni=dni, l=limite)
@@ -192,28 +191,43 @@ def sesiones_sin_feedback(conn, dni: str, id_categoria: int, desde: date, hasta:
     """, c=id_categoria, d=desde, h=hasta, dni=dni)
 
 
+_SEL_REALIZADAS = """
+    select a.id_actividad, a.id_sesion, 'agua' as tipo, r.dni, r.distancia_km, r.velocidad_media, r.velocidad_punta,
+           r.cadencia_palada_media, r.cadencia_palada_punta, r.datos_gps,
+           null::numeric as peso_kg, null::text as ritmo
+    from realiza_agua r join actividad_agua x using (id_actividadagua) join actividad a using (id_actividad)
+    union all
+    select a.id_actividad, a.id_sesion, 'gimnasio', r.dni, null, null, null, null, null, null, r.peso_kg, null
+    from realiza_gimnasio r join actividad_gimnasio x using (id_actividadgimnasio) join actividad a using (id_actividad)
+    union all
+    select a.id_actividad, a.id_sesion, 'carrera', r.dni, r.distancia_km, null, null, null, null, null, null, r.ritmo
+    from realiza_carrera r join actividad_carrera x using (id_actividadcarrera) join actividad a using (id_actividad)
+"""
+
+
 def realizadas(conn, dni: str, id_sesion: int) -> dict[int, dict]:
-    filas = _todas(conn, """
-        select ar.* from actividad_realizada ar join actividad a using (id_actividad)
-        where ar.dni = :dni and a.id_sesion = :s
-    """, dni=dni, s=id_sesion)
+    filas = _todas(conn, f"select * from ({_SEL_REALIZADAS}) t where t.dni = :dni and t.id_sesion = :s", dni=dni, s=id_sesion)
     return {f["id_actividad"]: f for f in filas}
 
 
 def realizada(conn, dni: str, id_actividad: int) -> dict | None:
-    return _una(conn, "select * from actividad_realizada where dni = :dni and id_actividad = :a", dni=dni, a=id_actividad)
+    return _una(conn, f"select * from ({_SEL_REALIZADAS}) t where t.dni = :dni and t.id_actividad = :a", dni=dni, a=id_actividad)
 
 
-def guardar_realizada(conn, dni: str, id_actividad: int, tipo: str, datos: dict, archivo_gps: str | None, origen: str) -> None:
+def guardar_realizada(conn, dni: str, id_actividad: int, tipo: str, datos: dict, datos_gps: str | None) -> None:
+    """Deportista «realiza» la actividad de ese tipo: inserta o corrige sus datos reales."""
+    tabla, id_sub = TABLA_REALIZA[tipo], ID_SUBTIPO[tipo]
     cols = [c.nombre for c in CAMPOS_REALIZADA[tipo]]
-    valores = {c: datos.get(c) for c in cols}
-    asignar = ", ".join(f"{c} = excluded.{c}" for c in cols)
+    extra_col, extra_val, extra_set = "", "", ""
+    if tipo == "agua":
+        extra_col, extra_val = ", datos_gps", ", :gps"
+        extra_set = f", datos_gps = coalesce(excluded.datos_gps, {tabla}.datos_gps)"
     conn.execute(text(f"""
-        insert into actividad_realizada (dni, id_actividad, origen, archivo_gps, {', '.join(cols)})
-        values (:dni, :a, :origen, :gps, {', '.join(_param(c) for c in cols)})
-        on conflict (dni, id_actividad) do update set {asignar}, origen = excluded.origen,
-            archivo_gps = coalesce(excluded.archivo_gps, actividad_realizada.archivo_gps), registrado_en = now()
-    """), {"dni": dni, "a": id_actividad, "origen": origen, "gps": archivo_gps, **valores})
+        insert into {tabla} (dni, {id_sub}, {', '.join(cols)}{extra_col})
+        select :dni, x.{id_sub}, {', '.join(_param(c) for c in cols)}{extra_val}
+        from {TABLA_SUBTIPO[tipo]} x where x.id_actividad = :a
+        on conflict (dni, {id_sub}) do update set {', '.join(f'{c} = excluded.{c}' for c in cols)}{extra_set}
+    """), {"dni": dni, "a": id_actividad, "gps": datos_gps, **{c: datos.get(c) for c in cols}})
 
 
 # ---------------------------------------------------------------------
@@ -223,10 +237,10 @@ def grupo(conn, desde: date) -> list[dict]:
     """Cada deportista con su último feedback desde `desde` (o nada)."""
     return _todas(conn, """
         select d.dni, d.nombre, d.apellidos, d.sexo, d.id_categoria, c.nombre as categoria,
-               u.fecha, u.rpe_real, u.rpe_planificado, u.color_estado, u.indicadores_sobrecarga, u.foco_objetivo
+               u.fecha, u.rpe_real, u.rpe_planificado, u.color_estado, u.indicadores_sobrecarga, u.objetivo
         from deportista d join categoria c using (id_categoria)
         left join lateral (
-            select s.fecha, r.rpe_real, s.rpe_planificado, r.color_estado, r.indicadores_sobrecarga, s.foco_objetivo
+            select s.fecha, r.rpe_real, s.rpe_planificado, r.color_estado, r.indicadores_sobrecarga, s.objetivo
             from realiza r join sesion s using (id_sesion)
             where r.dni = d.dni and s.fecha >= :desde
             order by s.fecha desc, r.actualizado_en desc limit 1
@@ -274,7 +288,11 @@ def temporadas_categoria(conn, id_categoria: int) -> list[dict]:
 
 
 def ciclos_categoria(conn, id_categoria: int) -> list[dict]:
-    """Filas macro → meso → micro (con huecos si un nivel aún no tiene hijos)."""
+    """Filas macro → meso → micro de la categoría (con huecos si un nivel aún no tiene ciclos).
+
+    Macro, meso y microciclos dependen de la categoría; se ordenan unos dentro
+    de otros por sus fechas (el mesociclo que empieza dentro del macrociclo, etc.).
+    """
     return _todas(conn, """
         select ma.id_macrociclo, ma.nombre as macro, ma.objetivo as macro_objetivo,
                ma.fecha_inicio as macro_inicio, ma.fecha_fin as macro_fin,
@@ -282,8 +300,10 @@ def ciclos_categoria(conn, id_categoria: int) -> list[dict]:
                me.fecha_inicio as meso_inicio, me.fecha_fin as meso_fin,
                mi.id_microciclo, mi.num_semana, mi.fecha_inicio as micro_inicio, mi.fecha_fin as micro_fin
         from macrociclo ma
-        left join mesociclo me on me.id_macrociclo = ma.id_macrociclo
-        left join microciclo mi on mi.id_mesociclo = me.id_mesociclo
+        left join mesociclo me on me.id_categoria = ma.id_categoria
+             and me.fecha_inicio between ma.fecha_inicio and ma.fecha_fin
+        left join microciclo mi on mi.id_categoria = me.id_categoria
+             and mi.fecha_inicio between me.fecha_inicio and me.fecha_fin
         where ma.id_categoria = :c
         order by ma.fecha_inicio, me.fecha_inicio, mi.fecha_inicio
     """, c=id_categoria)
@@ -329,11 +349,11 @@ def dependientes(conn, tabla: str, claves: dict) -> dict[str, int]:
     """Cuántos registros se borrarían en cascada (para avisar antes de borrar)."""
     consultas = {
         "categoria": [("deportistas", "select count(*) from deportista where id_categoria = :k"),
-                      ("macrociclos", "select count(*) from macrociclo where id_categoria = :k")],
+                      ("macrociclos", "select count(*) from macrociclo where id_categoria = :k"),
+                      ("mesociclos", "select count(*) from mesociclo where id_categoria = :k"),
+                      ("microciclos", "select count(*) from microciclo where id_categoria = :k"),
+                      ("sesiones", "select count(*) from sesion where id_categoria = :k")],
         "temporada": [("competiciones", "select count(*) from competicion where id_temporada = :k")],
-        "macrociclo": [("mesociclos", "select count(*) from mesociclo where id_macrociclo = :k")],
-        "mesociclo": [("microciclos", "select count(*) from microciclo where id_mesociclo = :k")],
-        "microciclo": [("sesiones", "select count(*) from sesion where id_microciclo = :k")],
         "sesion": [("actividades", "select count(*) from actividad where id_sesion = :k"),
                    ("feedbacks de deportistas", "select count(*) from realiza where id_sesion = :k")],
     }.get(tabla, [])
@@ -342,44 +362,35 @@ def dependientes(conn, tabla: str, claves: dict) -> dict[str, int]:
 
 
 def mesociclo_con_temporada(conn, id_mesociclo: int) -> dict | None:
-    """Mesociclo + fecha de inicio de la temporada de su categoría que lo contiene (o del macrociclo)."""
+    """Mesociclo + fecha de inicio de la temporada de su categoría que lo contiene (o del propio mesociclo)."""
     return _una(conn, """
         select me.*, coalesce(
             (select t.fecha_inicio from temporada t join categoria_temporada ct using (id_temporada)
-             where ct.id_categoria = ma.id_categoria and me.fecha_inicio between t.fecha_inicio and t.fecha_fin
+             where ct.id_categoria = me.id_categoria and me.fecha_inicio between t.fecha_inicio and t.fecha_fin
              order by t.fecha_inicio desc limit 1),
-            ma.fecha_inicio) as inicio_temporada
-        from mesociclo me join macrociclo ma using (id_macrociclo) where me.id_mesociclo = :m
+            me.fecha_inicio) as inicio_temporada
+        from mesociclo me where me.id_mesociclo = :m
     """, m=id_mesociclo)
 
 
-def crear_microciclo_si_no_existe(conn, id_mesociclo: int, num: int, inicio: date, fin: date) -> int:
+def crear_microciclo_si_no_existe(conn, id_categoria: int, num: int, inicio: date, fin: date) -> int:
     return conn.execute(text("""
-        insert into microciclo (num_semana, fecha_inicio, fecha_fin, id_mesociclo) values (:n, :i, :f, :m)
-        on conflict (id_mesociclo, num_semana) do nothing
-    """), {"n": num, "i": inicio, "f": fin, "m": id_mesociclo}).rowcount
+        insert into microciclo (num_semana, fecha_inicio, fecha_fin, id_categoria) values (:n, :i, :f, :c)
+        on conflict (id_categoria, fecha_inicio) do nothing
+    """), {"n": num, "i": inicio, "f": fin, "c": id_categoria}).rowcount
 
 
 # ---------------------------------------------------------------------
 # IMPORTACIÓN
 # ---------------------------------------------------------------------
-def buscar_microciclo(conn, id_categoria: int, dia: date) -> int | None:
-    return _valor(conn, """
-        select mi.id_microciclo from microciclo mi join mesociclo me using (id_mesociclo)
-        join macrociclo ma using (id_macrociclo)
-        where ma.id_categoria = :c and :d between mi.fecha_inicio and mi.fecha_fin
-        order by mi.fecha_inicio limit 1
-    """, c=id_categoria, d=dia)
+def existe_sesion(conn, id_categoria: int, dia: date, objetivo: str) -> bool:
+    return bool(_valor(conn, "select exists(select 1 from sesion where id_categoria = :c and fecha = :d and objetivo = :o)",
+                       c=id_categoria, d=dia, o=objetivo))
 
 
-def existe_sesion(conn, id_microciclo: int, dia: date, foco: str) -> bool:
-    return bool(_valor(conn, "select exists(select 1 from sesion where id_microciclo = :m and fecha = :d and foco_objetivo = :f)",
-                       m=id_microciclo, d=dia, f=foco))
-
-
-def insertar_sesion_si_no_existe(conn, id_microciclo: int, d: dict) -> int:
+def insertar_sesion_si_no_existe(conn, id_categoria: int, d: dict) -> int:
     return conn.execute(text("""
-        insert into sesion (fecha, foco_objetivo, rpe_planificado, duracion, comentarios, id_microciclo)
-        values (:fecha, :foco_objetivo, :rpe_planificado, :duracion, :comentarios, :m)
-        on conflict (id_microciclo, fecha, foco_objetivo) do nothing
-    """), {**{k: d.get(k) for k in ("fecha", "foco_objetivo", "rpe_planificado", "duracion", "comentarios")}, "m": id_microciclo}).rowcount
+        insert into sesion (fecha, objetivo, rpe_planificado, duracion, id_categoria)
+        values (:fecha, :objetivo, :rpe_planificado, :duracion, :c)
+        on conflict (id_categoria, fecha, objetivo) do nothing
+    """), {**{k: d.get(k) for k in ("fecha", "objetivo", "rpe_planificado", "duracion")}, "c": id_categoria}).rowcount

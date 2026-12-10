@@ -50,7 +50,7 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
     def _limpiar(cls):
         """Borra solo lo que crean estas pruebas (personas @prueba.test y la sesión importada de prueba)."""
         cls.conn.execute("delete from auth.users where email like '%@prueba.test'")   # en cascada: deportistas y su feedback
-        cls.conn.execute("delete from sesion where foco_objetivo = 'Importada de prueba'")
+        cls.conn.execute("delete from sesion where objetivo = 'Importada de prueba'")
 
     @classmethod
     def _crear_deportista(cls, dni, nombre, sexo, categoria):
@@ -59,7 +59,7 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
         u = Usuario(uid, f"{nombre.lower()}@prueba.test", "pendiente")
         cat = next(c for c in servicios.categorias() if c["nombre"] == categoria)
         servicios.completar_perfil(u, {"dni": dni, "nombre": nombre, "apellidos": "Prueba", "sexo": sexo,
-                                       "fecha_nacimiento": date(2009, 3, 14), "peso": 62, "altura": 170,
+                                       "fecha_nacimiento": date(2009, 3, 14),
                                        "objetivo": None, "id_categoria": cat["id_categoria"]})
         dep = cls.conn.execute("select d.*, c.nombre as categoria from deportista d join categoria c using (id_categoria) "
                                f"where dni = '{dni}'").mappings().first()
@@ -78,6 +78,11 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
         with self.assertRaises(ErrorValidacion):
             servicios.completar_perfil(u, {"dni": "71234567-w", "nombre": "Otra", "apellidos": "X", "sexo": "mujer",
                                            "fecha_nacimiento": date(2009, 1, 1), "id_categoria": self.ana.deportista["id_categoria"]})
+
+    def test_perfil_objetivo(self):
+        servicios.actualizar_mi_perfil(self.ana, "  Final A en el Cto. de España  ")
+        d = self.conn.execute(f"select objetivo from deportista where dni = '{self.ana.dni}'").scalar()
+        self.assertEqual(d, "Final A en el Cto. de España")
 
     # --- feedback y semáforo -------------------------------------------
     def test_feedback_se_guarda_y_se_puede_corregir(self):
@@ -135,49 +140,97 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
             servicios.descargar_gps(self.beto, self.ana.dni, 1)
 
     # --- datos reales y archivos --------------------------------------
-    def test_actividad_realizada_con_gps(self):
-        lista, _ = servicios.mis_sesiones(self.ana, date.today() - timedelta(days=7), date.today())
-        s = agua = None
-        for ses in lista:   # la sesión pasada más reciente que tenga actividad de agua
-            agua = next((a for a in servicios.detalle_sesion(self.ana, ses["id_sesion"])["actividades"] if a["tipo"] == "agua"), None)
-            if agua:
-                s = ses
-                break
-        self.assertIsNotNone(agua, "los datos de prueba deben tener sesiones de agua en la última semana")
-        servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"], {"distancia_km": "12,1", "tiempo": "1:04:30"},
-                                              "garmin", ("salida.gpx", b"<gpx/>"))
+    def _ultima_actividad(self, u, tipo):
+        lista, _ = servicios.mis_sesiones(u, date.today() - timedelta(days=7), date.today())
+        for ses in lista:   # la sesión pasada más reciente que tenga una actividad de ese tipo
+            a = next((a for a in servicios.detalle_sesion(u, ses["id_sesion"])["actividades"] if a["tipo"] == tipo), None)
+            if a and ses["fecha"] <= date.today():
+                return ses, a
+        self.fail(f"los datos de prueba deben tener actividades de {tipo} en la última semana")
+
+    def test_realiza_agua_con_gps(self):
+        s, agua = self._ultima_actividad(self.ana, "agua")
+        servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"],
+                                              {"distancia_km": "12,1", "velocidad_media": "11.5", "cadencia_palada_media": 64},
+                                              ("salida.gpx", b"<gpx/>"))
         r = servicios.detalle_sesion(self.ana, s["id_sesion"])["realizadas"][agua["id_actividad"]]
         self.assertEqual(float(r["distancia_km"]), 12.1)
-        self.assertEqual(r["origen"], "garmin")
+        self.assertEqual(float(r["velocidad_media"]), 11.5)
+        n = self.conn.execute(f"select count(*) from realiza_agua where dni = '{self.ana.dni}'").scalar()
+        self.assertEqual(n, 1)
         nombre, contenido = servicios.descargar_gps(self.entrenador, self.ana.dni, agua["id_actividad"])
         self.assertEqual((nombre, contenido), ("salida.gpx", b"<gpx/>"))
-        # sustituir el archivo borra el anterior (no quedan huérfanos)
-        servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"], {"distancia_km": 12}, "garmin", ("otra.gpx", b"<gpx2/>"))
+        # corregir los datos sin archivo conserva el GPS; sustituir el archivo borra el anterior
+        servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"], {"distancia_km": 12})
+        self.assertEqual(servicios.descargar_gps(self.ana, self.ana.dni, agua["id_actividad"])[0], "salida.gpx")
+        servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"], {"distancia_km": 12}, ("otra.gpx", b"<gpx2/>"))
         self.assertEqual(len([k for k in self.archivos if f"/{agua['id_actividad']}/" in k]), 1)
         with self.assertRaises(ErrorValidacion):
-            servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"], {}, "manual", ("virus.exe", b"x"))
+            servicios.guardar_actividad_realizada(self.ana, agua["id_actividad"], {}, ("virus.exe", b"x"))
+
+    def test_realiza_gimnasio_y_carrera(self):
+        s, gim = self._ultima_actividad(self.beto, "gimnasio")
+        servicios.guardar_actividad_realizada(self.beto, gim["id_actividad"], {"peso_kg": "47,5"})
+        r = servicios.detalle_sesion(self.beto, s["id_sesion"])["realizadas"][gim["id_actividad"]]
+        self.assertEqual(float(r["peso_kg"]), 47.5)
+        with self.assertRaises(ErrorValidacion):   # el GPS solo va en agua
+            servicios.guardar_actividad_realizada(self.beto, gim["id_actividad"], {}, ("a.gpx", b"x"))
+        s, car = self._ultima_actividad(self.beto, "carrera")
+        servicios.guardar_actividad_realizada(self.beto, car["id_actividad"], {"distancia_km": 8, "ritmo": "5:10"})
+        servicios.guardar_actividad_realizada(self.beto, car["id_actividad"], {"distancia_km": 8.4, "ritmo": "5:05"})   # corrige
+        r = servicios.realizadas_de(self.entrenador, self.beto.dni, s["id_sesion"])["realizadas"][car["id_actividad"]]
+        self.assertEqual((float(r["distancia_km"]), r["ritmo"]), (8.4, "5:05"))
+        self.assertEqual(self.conn.execute(f"select count(*) from realiza_carrera where dni = '{self.beto.dni}'").scalar(), 1)
+        with self.assertRaises(ErrorPermiso):      # Ana es de otra categoría
+            servicios.guardar_actividad_realizada(self.ana, car["id_actividad"], {"distancia_km": 1})
 
     # --- planificación ------------------------------------------------
     def test_generar_microciclos_no_duplica(self):
         meso = self.conn.execute("select id_mesociclo from mesociclo order by id_mesociclo limit 1").scalar()
         self.assertEqual(servicios.generar_microciclos(self.entrenador, meso), 0)   # ya existían
 
+    def test_planificacion_cuelga_de_categoria(self):
+        cat = self.ana.deportista["id_categoria"]
+        for tabla in ("mesociclo", "microciclo", "sesion"):
+            filas = servicios.listar(self.entrenador, tabla, cat)
+            self.assertTrue(filas)
+            self.assertTrue(all(f["id_categoria"] == cat for f in filas))
+        s = self._sesion_hoy(self.ana)        # la semana y los ciclos se deducen por la fecha
+        self.assertTrue(s["num_semana"] and s["mesociclo"] and s["macrociclo"])
+        dep = servicios.dependientes(self.entrenador, "categoria", {"id_categoria": cat})
+        self.assertTrue(dep["sesiones"] > 0 and dep["mesociclos"] > 0 and dep["microciclos"] > 0)
+        t = servicios.temporada(self.ana, cat)
+        self.assertTrue(any(f["id_mesociclo"] and f["id_microciclo"] for f in t["ciclos"]))
+
     def test_validacion_fechas_planificacion(self):
         with self.assertRaises(ErrorValidacion):
             servicios.guardar(self.entrenador, "temporada", {"nombre": "Mal", "fecha_inicio": date(2027, 1, 1), "fecha_fin": date(2026, 1, 1)})
+        with self.assertRaises(ErrorValidacion):   # la sesión ahora exige categoría
+            servicios.guardar(self.entrenador, "sesion", {"fecha": date.today(), "objetivo": "X"})
 
     def test_crear_editar_borrar_actividad(self):
         s = self._sesion_hoy(self.ana)
         antes = len(servicios.actividades_planificadas(self.entrenador, s["id_sesion"]))
-        servicios.guardar_actividad(self.entrenador, s["id_sesion"], "carrera", {"tiempo_min": 30, "distancia_km": "6", "ritmo": "5:00"})
+        servicios.guardar_actividad(self.entrenador, s["id_sesion"], "carrera", {"tiempo_min": 30})
+        servicios.guardar_actividad(self.entrenador, s["id_sesion"], "agua",
+                                    {"series": 3, "descanso": "2 min", "ritmo": "70 pal/min", "distancia_estimada_km": "6,5"})
+        servicios.guardar_actividad(self.entrenador, s["id_sesion"], "gimnasio",
+                                    {"ejercicio": "Press banca", "series": 4, "repeticiones": 6, "porcentaje": 80})
+        with self.assertRaises(ErrorValidacion):
+            servicios.guardar_actividad(self.entrenador, s["id_sesion"], "gimnasio", {"ejercicio": "X", "porcentaje": 120})
         acts = servicios.actividades_planificadas(self.entrenador, s["id_sesion"])
         nueva = [a for a in acts if a["tipo"] == "carrera"][-1]
         servicios.guardar_actividad(self.entrenador, s["id_sesion"], "carrera", {"tiempo_min": 35}, nueva["id_actividad"])
-        servicios.borrar_actividad(self.entrenador, nueva["id_actividad"])
+        acts = servicios.actividades_planificadas(self.entrenador, s["id_sesion"])
+        self.assertEqual(float(next(a for a in acts if a["id_actividad"] == nueva["id_actividad"])["tiempo_min"]), 35)
+        agua = [a for a in acts if a["tipo"] == "agua"][-1]
+        self.assertEqual((agua["series"], float(agua["distancia_estimada_km"])), (3, 6.5))
+        for a in acts[-3:]:
+            servicios.borrar_actividad(self.entrenador, a["id_actividad"])
         self.assertEqual(len(servicios.actividades_planificadas(self.entrenador, s["id_sesion"])), antes)
 
     def test_importacion_reintento_sin_duplicados(self):
-        csv = ("fecha;categoria;foco_objetivo;rpe_planificado;duracion\n"
+        csv = ("fecha;categoria;objetivo;rpe_planificado;duracion\n"
                "2026-12-20;Juvenil;Importada de prueba;4;60\n"
                "2026-12-20;Juvenil;Importada de prueba;4;60\n"
                "2026-12-20;Infantil;X;4;60\n").encode()

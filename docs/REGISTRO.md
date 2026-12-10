@@ -5,7 +5,7 @@
 - Tecnologías: Supabase (PostgreSQL, Auth, Storage) + GitHub + Streamlit Community Cloud + Python/SQLAlchemy.
 - La app Streamlit **sustituye** a la versión PWA. El artefact queda como prototipo de diseño.
 - Accesos: **entrenador** (ve todo y planifica) y **deportistas** (sus datos y la planificación de su categoría).
-- Actividades: **plan del entrenador + datos reales de cada deportista** (nueva tabla `actividad_realizada`).
+- Actividades: **plan del entrenador + datos reales de cada deportista** (v1: `actividad_realizada`; v2: `realiza_agua`, `realiza_gimnasio`, `realiza_carrera`).
 - Sin tabla Entrenador; la contraseña la gestiona Supabase Auth; `#id_equipo` → `id_categoria`.
 - Python 3.12 en Streamlit Cloud. Conexión por *Session pooler* (IPv4, puerto 5432).
 - Registro de deportistas sin confirmación por email (para evitar el límite de correos del plan gratuito). La cuenta del entrenador se crea a mano en Supabase.
@@ -26,6 +26,8 @@
 - [x] Verificación en internet hecha por el usuario el 03/12/2026: inicio y cierre de sesión del entrenador y de un deportista, registro y perfil, feedback con semáforo, datos reales con archivo GPS, panel del grupo y ficha, uso desde el móvil.
 
 - [x] Publicación automática de cambios (09/12/2026): Claude edita la carpeta local `strokelab` y hace el commit y el push con GitHub Desktop; Streamlit publica la nueva versión en 1-2 minutos.
+- [x] Cambios por prompt sin tocar el ordenador (10/12/2026): Claude edita el archivo directamente en github.com desde el navegador integrado y hace el commit; Streamlit lo publica solo. Probado (título en naranja y vuelta a blanco).
+- [x] Modelo E-C versión 2 (10/12/2026): JSON del Editor E-R (`docs/modelo_EC_strokelab_v2.json`, sin avisos), migración `0002_modelo_v2.sql` (conserva los datos y guarda copia en `copia_0001`), código, datos de prueba y pruebas adaptados. 37 pruebas automáticas correctas en una base nueva y en una copia migrada; todas las pantallas comprobadas para cada rol.
 
 ## Incidencias resueltas
 
