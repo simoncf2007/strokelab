@@ -49,13 +49,13 @@ def _leyenda(titulo: str | None = None) -> alt.Legend:
 
 def semaforo(df: pd.DataFrame) -> alt.Chart:
     """Un punto por sesión con el color del semáforo."""
-    return alt.Chart(df).mark_circle(size=260, opacity=0.95).encode(
+    return alt.Chart(df.assign(fila="")).mark_circle(size=260, opacity=0.95).encode(
         x=_EJE_FECHA,
-        y=alt.value(18),
+        y=alt.Y("fila:N", axis=None, title=None),
         color=alt.Color("Semáforo:N", scale=alt.Scale(domain=list(COLOR_SEMAFORO), range=list(COLOR_SEMAFORO.values())),
                         legend=_leyenda("Semáforo")),
         tooltip=_TOOLTIP_BASE + [alt.Tooltip("Indicadores:N"), alt.Tooltip("Notas:N")],
-    ).properties(height=40)
+    ).properties(height=130)
 
 
 def rpe(df: pd.DataFrame) -> alt.Chart:
@@ -100,7 +100,7 @@ def parametro(df: pd.DataFrame, nombre: str, color: str, lectura: str) -> alt.Ch
     )
     ref = alt.Chart(pd.DataFrame({"Serie": ["Media"], "valor": [media]})).mark_rule(strokeDash=[4, 4], strokeWidth=1.5).encode(
         y="valor:Q", color=alt.Color("Serie:N", legend=_leyenda()))
-    return (linea + ref).properties(height=200, title=alt.TitleParams(f"{nombre} (1-5)", subtitle=f"{lectura} · media {media:.1f}",
+    return (linea + ref).properties(height=320, title=alt.TitleParams(f"{nombre} (1-5)", subtitle=f"{lectura} · media {media:.1f}",
                                                                       anchor="start", fontSize=14, subtitleColor="#6b7785"))
 
 
