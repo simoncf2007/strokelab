@@ -3,12 +3,11 @@ from __future__ import annotations
 
 from datetime import date
 
-import pandas as pd
 import streamlit as st
 
 from barbell import auth, reglas, servicios
 from barbell.esquema import NOMBRE_TIPO
-from paginas import ui
+from paginas import graficas, ui
 
 PRIORIDAD = {"rojo": 0, "ambar": 1, "verde": 2, None: 3}
 
@@ -96,21 +95,11 @@ def ficha():
         if h["notas_recuperacion"]:
             st.info(f"Notas de recuperación: «{h['notas_recuperacion']}»")
 
-        st.subheader("RPE planificado vs real")
-        df = pd.DataFrame([{"Fecha": x["fecha"].strftime("%d/%m"), "Planificado": x["rpe_planificado"], "Real": x["rpe_real"]}
-                           for x in reversed(hist[:12])])
-        st.bar_chart(df, x="Fecha", y=["Planificado", "Real"], stack=False, height=240)
         c1, c2 = st.columns(2)
         c1.metric("Carga últimos 7 días", f"{f['carga_7d']} UA")
         c2.metric("Media semanal 4 semanas previas", f"{f['carga_4sem']} UA")
 
-        st.subheader("Historial de feedback")
-        st.dataframe(pd.DataFrame([{
-            "Fecha": x["fecha"], "Sesión": x["objetivo"], "Semáforo": ui.NOMBRE_COLOR[x["color_estado"]],
-            "RPE real": x["rpe_real"], "RPE plan.": x["rpe_planificado"], "Fatiga": x["valoracion_fatiga"],
-            "Sueño": x["calidad_sueno"], "Estrés": x["estres"], "Estado": x["estado"], "Notas": x["notas_recuperacion"],
-        } for x in hist]), hide_index=True, use_container_width=True,
-            column_config={"Fecha": st.column_config.DateColumn(format="DD/MM/YYYY")})
+        graficas.historial(hist)
 
         st.subheader("Datos reales de una sesión")
         sid = st.selectbox("Sesión", [x["id_sesion"] for x in hist],
