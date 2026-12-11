@@ -272,7 +272,7 @@ def ficha(u: Usuario, dni: str) -> dict:
             raise ErrorValidacion("Ese deportista no existe.")
         return {
             "deportista": d,
-            "historial": repo.historial_feedback(conn, dni, 20),
+            "historial": repo.historial_feedback(conn, dni, 90),
             "carga_7d": repo.carga(conn, dni, hoy - timedelta(days=6), hoy),
             "carga_4sem": round(repo.carga(conn, dni, hoy - timedelta(days=34), hoy - timedelta(days=7)) / 4),
             "periodos": repo.periodos(conn, dni, 6) if d["sexo"] == "mujer" else [],
