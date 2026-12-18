@@ -36,6 +36,8 @@ def _panel_grupo(u):
     for col, (color, nombre) in zip(c, [("verde", "Verde"), ("ambar", "Ámbar"), ("rojo", "Rojo"), (None, "Sin datos")]):
         col.metric(nombre, sum(d["color_estado"] == color for d in vis))
 
+    _necesitan_atencion(vis)
+
     if datos["sesiones_hoy"]:
         with st.expander("Sesiones planificadas hoy", expanded=False):
             for s in datos["sesiones_hoy"]:
@@ -53,7 +55,33 @@ def _panel_grupo(u):
                            + (f" · {', '.join(d['indicadores_sobrecarga'])}" if d["indicadores_sobrecarga"] else ""))
             else:
                 c1.caption(f"{d['categoria']} · sin feedback en los últimos 7 días")
+            if d["acwr"] is not None:
+                c1.markdown(ui.chip(COLOR_ZONA[d["zona_acwr"]], f"ACWR {reglas.acwr_txt(d['acwr'])} · {reglas.NOMBRE_ZONA[d['zona_acwr']]}"),
+                            unsafe_allow_html=True)
             if c2.button("Ficha", key=f"ficha_{d['dni']}", use_container_width=True):
+                st.session_state["ficha_dni"] = d["dni"]
+                st.switch_page(ui.PAGINAS["ficha"])
+
+
+COLOR_ZONA = {"baja": None, "optima": "verde", "precaucion": "ambar", "alto": "rojo"}
+COLOR_GRAVEDAD = {0: "rojo", 1: "ambar", 2: None}
+
+
+def _necesitan_atencion(deps: list[dict]):
+    """Panel de alertas: quién necesita que el entrenador lo mire hoy, lo más grave primero."""
+    con = [d for d in deps if d["alertas"]]
+    con.sort(key=lambda d: (min(a.gravedad for a in d["alertas"]), -len(d["alertas"]), d["apellidos"]))
+    st.subheader(f"Necesitan atención · {len(con)}")
+    if not con:
+        st.success("Nadie necesita atención especial ahora mismo.")
+        return
+    for d in con:
+        with st.container(border=True):
+            c1, c2 = st.columns([4, 1])
+            c1.markdown(f"**{d['nombre']} {d['apellidos']}** · <span class='pequeno'>{d['categoria']}</span>", unsafe_allow_html=True)
+            c1.markdown('<div class="alertas">' + "".join(ui.chip(COLOR_GRAVEDAD[a.gravedad], a.texto) for a in d["alertas"])
+                        + "</div>", unsafe_allow_html=True)
+            if c2.button("Ficha", key=f"alerta_{d['dni']}", use_container_width=True):
                 st.session_state["ficha_dni"] = d["dni"]
                 st.switch_page(ui.PAGINAS["ficha"])
 
@@ -95,9 +123,17 @@ def ficha():
         if h["notas_recuperacion"]:
             st.info(f"Notas de recuperación: «{h['notas_recuperacion']}»")
 
-        c1, c2 = st.columns(2)
+        hoy_acwr = f["acwr"][-1] if f["acwr"] else {"acwr": None, "zona": None}
+        c1, c2, c3 = st.columns(3)
         c1.metric("Carga últimos 7 días", f"{f['carga_7d']} UA")
         c2.metric("Media semanal 4 semanas previas", f"{f['carga_4sem']} UA")
+        c3.metric("ACWR (aguda:crónica)", reglas.acwr_txt(hoy_acwr["acwr"]))
+        c3.markdown(ui.chip(COLOR_ZONA.get(hoy_acwr["zona"]), reglas.NOMBRE_ZONA.get(hoy_acwr["zona"], "Sin historial suficiente")),
+                    unsafe_allow_html=True)
+        st.markdown("**ACWR de los últimos 90 días**")
+        st.altair_chart(graficas.acwr(f["acwr"]), use_container_width=True)
+        st.caption("Carga de 7 días ÷ media semanal de 28 días (RPE × minutos). Verde 0,8–1,3: zona óptima. "
+                   "Ámbar 1,3–1,5: precaución. Rojo >1,5: subida brusca, más riesgo de lesión. Gris <0,8: carga baja.")
 
         graficas.historial(hist)
 
