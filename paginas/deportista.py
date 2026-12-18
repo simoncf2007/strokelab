@@ -26,45 +26,73 @@ def _ir_a_sesion(id_sesion: int) -> None:
 
 # ---------------------------------------------------------------------
 def inicio():
+    """Pantalla «Hoy»: la sesión del día con su feedback rápido, sin tener que buscarla."""
     u = auth.usuario_actual()
+    hoy = date.today()
     st.title(f"Hola, {u.deportista['nombre']}")
-    st.caption(f"{ui.fecha_txt(date.today(), True)} · Categoría {u.deportista['categoria']}")
+    st.caption(f"{ui.fecha_txt(hoy, True)} · Categoría {u.deportista['categoria']}")
     datos = ui.ejecutar(servicios.inicio_deportista, u)
     if not datos:
         return
 
-    ult = datos["ultimo"]
-    if ult and ult["fecha"] >= date.today() - timedelta(days=7):
-        ui.tarjeta_semaforo(ult["color_estado"], f"Según tu feedback del {ui.fecha_txt(ult['fecha'])}.", ult["indicadores_sobrecarga"])
-    else:
-        ui.tarjeta_semaforo(None, "Envía el feedback de tu próxima sesión para ver tu semáforo.")
-
-    pend = datos["pendientes"]
-    if pend:
-        st.warning(f"Tienes {len(pend)} sesión(es) de los últimos 7 días sin feedback.")
-        if st.button("Enviar el feedback pendiente", type="primary", use_container_width=True):
-            _ir_a_sesion(pend[0]["id_sesion"])
-
     p = datos["proxima"]
+    es_hoy = bool(p) and p["fecha"] == hoy
+    fb = datos["feedback_proxima"] if es_hoy else None
+    if es_hoy:
+        _sesion_de_hoy(u, p, datos["actividades"], datos["realizadas_proxima"], fb)
+    else:
+        st.info("Hoy no tienes sesión planificada. Día de descanso.")
+
+    # Sesiones de días anteriores sin feedback (la de hoy ya está arriba)
+    pend = [x for x in datos["pendientes"] if not (es_hoy and x["id_sesion"] == p["id_sesion"])]
+    if pend:
+        st.warning(f"Te falta el feedback de {len(pend)} sesión(es) de los últimos 7 días.")
+        for x in pend[-3:][::-1]:
+            if st.button(f"Rellenar · {ui.fecha_txt(x['fecha'], True)} · {x['objetivo']}", key=f"pend_{x['id_sesion']}",
+                         use_container_width=True):
+                _ir_a_sesion(x["id_sesion"])
+
+    if p and not es_hoy:
+        with st.container(border=True):
+            st.markdown(f"**Próxima sesión · {ui.fecha_txt(p['fecha'], True)}**")
+            st.markdown(p["objetivo"])
+            st.caption(" · ".join(_resumen_actividad(a) for a in datos["actividades"]) or _ciclos_txt(p))
+
+    st.divider()
+    c1, c2 = st.columns(2)
+    c1.metric("Tu carga de los últimos 7 días", f"{datos['carga_7d']:,} UA".replace(",", "."))
+    ult = datos["ultimo"]
+    if not fb:   # si ya ha enviado el de hoy, su semáforo está arriba
+        with c2:
+            if ult and ult["fecha"] >= hoy - timedelta(days=7):
+                ui.tarjeta_semaforo(ult["color_estado"], f"Último feedback: {ui.fecha_txt(ult['fecha'])}.")
+            else:
+                ui.tarjeta_semaforo(None, "Envía tu feedback para ver tu semáforo.")
+
+
+def _sesion_de_hoy(u, p: dict, actividades: list[dict], realizadas: dict, fb: dict | None):
     with st.container(border=True):
-        if not p:
-            st.info("Tu entrenador aún no ha planificado más sesiones para tu categoría.")
-        else:
-            es_hoy = p["fecha"] == date.today()
-            st.subheader("Sesión de hoy" if es_hoy else f"Próxima sesión · {ui.fecha_txt(p['fecha'], True)}")
-            st.markdown(f"**{p['objetivo']}**")
-            c1, c2, c3 = st.columns(3)
-            c1.metric("RPE planificado", p["rpe_planificado"] if p["rpe_planificado"] is not None else "—")
-            c2.metric("Duración", f"{p['duracion']} min" if p["duracion"] else "—")
-            c3.metric("Actividades", len(datos["actividades"]))
-            if datos["actividades"]:
-                st.caption(" · ".join(_resumen_actividad(a) for a in datos["actividades"]))
-            if es_hoy:
-                etiqueta = "Ver o cambiar mi feedback" if datos["feedback_proxima"] else "Registrar la sesión y el feedback"
-                if st.button(etiqueta, use_container_width=True, type="secondary" if datos["feedback_proxima"] else "primary"):
-                    _ir_a_sesion(p["id_sesion"])
-            st.caption(_ciclos_txt(p))
-    st.metric("Tu carga de los últimos 7 días (RPE × min)", f"{datos['carga_7d']:,} UA".replace(",", "."))
+        st.caption("TU SESIÓN DE HOY")
+        st.markdown(f"### {p['objetivo']}")
+        partes = [f"RPE previsto {p['rpe_planificado']}" if p["rpe_planificado"] is not None else None,
+                  f"{p['duracion']} min" if p["duracion"] else None, _ciclos_txt(p)]
+        st.caption(" · ".join(x for x in partes if x))
+        for a in actividades:
+            hecho = " ✓" if a["id_actividad"] in realizadas else ""
+            st.markdown(f"**{NOMBRE_TIPO[a['tipo']]}**{hecho} · {_plan_texto(a).removeprefix('Plan: ')}")
+        if not actividades:
+            st.caption("Sin actividades planificadas.")
+        if actividades and st.button("Añadir datos reales (distancia, ritmo, GPS…)", key="hoy_reales"):
+            _ir_a_sesion(p["id_sesion"])
+
+    if fb:
+        ui.tarjeta_semaforo(fb["color_estado"], "Ya has enviado el feedback de hoy. Tu entrenador ya lo ve.",
+                            fb["indicadores_sobrecarga"] or ["Sin indicadores de sobrecarga"])
+        with st.expander("Cambiar mi feedback de hoy"):
+            _feedback(u, p, fb, actividades, realizadas)
+    else:
+        st.subheader("¿Qué tal te ha ido?")
+        _feedback(u, p, None, actividades, realizadas)
 
 
 def _ciclos_txt(s: dict) -> str:
