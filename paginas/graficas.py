@@ -101,6 +101,32 @@ def carga(df: pd.DataFrame) -> alt.Chart:
     ).properties(height=220)
 
 
+def acwr(serie: list[dict]) -> alt.LayerChart:
+    """ACWR día a día sobre las zonas de referencia."""
+    df = pd.DataFrame(serie)
+    df["Fecha"] = pd.to_datetime(df["fecha"])
+    datos = df.dropna(subset=["acwr"]).assign(ACWR=lambda x: x["acwr"].clip(upper=2.2))
+    zonas = pd.DataFrame([
+        {"desde": 0.0, "hasta": 0.8, "Zona": "Carga baja (<0,8)"},
+        {"desde": 0.8, "hasta": 1.3, "Zona": "Óptima (0,8-1,3)"},
+        {"desde": 1.3, "hasta": 1.5, "Zona": "Precaución (1,3-1,5)"},
+        {"desde": 1.5, "hasta": 2.2, "Zona": "Riesgo alto (>1,5)"},
+    ])
+    nombres = list(zonas["Zona"])
+    fondo = alt.Chart(zonas).mark_rect(opacity=0.18).encode(
+        y=alt.Y("desde:Q", scale=alt.Scale(domain=[0, 2.2]), title="ACWR"), y2="hasta:Q",
+        color=alt.Color("Zona:N", scale=alt.Scale(domain=nombres, range=["#9aa5b1", "#2e9e5b", "#e0a100", "#d64545"]),
+                        legend=_leyenda("Zonas")))
+    if datos.empty:
+        return fondo.properties(height=260)
+    linea = alt.Chart(datos).mark_line(strokeWidth=2.5, color="#1f6f8b", point=alt.OverlayMarkDef(size=18, color="#1f6f8b")).encode(
+        x=alt.X("Fecha:T", title=None, axis=alt.Axis(format="%d/%m", labelAngle=0)),
+        y=alt.Y("ACWR:Q", scale=alt.Scale(domain=[0, 2.2])),
+        tooltip=[alt.Tooltip("Fecha:T", format="%d/%m/%Y"), alt.Tooltip("acwr:Q", title="ACWR", format=".2f"),
+                 alt.Tooltip("carga:Q", title="Carga del día (UA)")])
+    return (fondo + linea).properties(height=260)
+
+
 def historial(hist: list[dict]) -> None:
     """Sección completa «Evolución del feedback» de la ficha del entrenador."""
     st.subheader("Evolución del feedback")
