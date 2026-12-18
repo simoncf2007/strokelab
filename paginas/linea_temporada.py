@@ -14,9 +14,9 @@ import altair as alt
 import pandas as pd
 
 MESES = "['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC']"
-FILAS = ["Competiciones", "Macrociclo", "Mesociclo", "Microciclo"]
+FILAS = ["Competiciones", "Temporada", "Macrociclo", "Mesociclo", "Microciclo"]
 # Dos tonos por nivel, alternos, para distinguir ciclos seguidos (como en la foto)
-TONOS = {"macro0": "#7FA7C9", "macro1": "#5B8DB8", "meso0": "#C0504D", "meso1": "#4F81BD",
+TONOS = {"temp0": "#9DB7CC", "macro0": "#7FA7C9", "macro1": "#5B8DB8", "meso0": "#C0504D", "meso1": "#4F81BD",
          "micro0": "#D9E2EC", "micro1": "#BCCCDC"}
 COLOR_TIPO = {"Agua": "#4F81BD", "Gimnasio": "#C0504D", "Carrera": "#E39A0E", "Sin actividades": "#BCCCDC"}
 COLOR_COMPETICION = {"confirmada": "#0F1E26", "provisional": "#8A97A0"}
@@ -27,13 +27,32 @@ def _lunes(d: date) -> date:
     return d - timedelta(days=d.weekday())
 
 
+def _iso(x) -> str:
+    """Fecha como texto ISO local. Así Streamlit y el eje usan el mismo formato (si no, la gráfica se colapsa)."""
+    return pd.Timestamp(x).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def _dt(x) -> alt.DateTime:
+    """Fecha para el dominio y las marcas del eje. En Streamlit tienen que ir así: como texto la escala se rompe."""
+    t = pd.Timestamp(x)
+    return alt.DateTime(year=t.year, month=t.month, date=t.day)
+
+
+def _fechas_texto(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.copy()
+    for col in ("inicio", "fin", "medio"):
+        if col in df.columns:
+            df[col] = df[col].map(lambda v: None if pd.isna(v) else _iso(v))
+    return df
+
+
 def _eje_x(inicio: date, fin: date, arriba: bool = False, etiquetas: bool = True) -> alt.X:
     """Eje de fechas común. Arriba: nombre del mes; abajo: día/mes de cada lunes."""
-    dominio = [pd.Timestamp(inicio).isoformat(), pd.Timestamp(fin + timedelta(days=1)).isoformat()]
+    dominio = [_dt(inicio), _dt(fin + timedelta(days=1))]
     if arriba:
         meses = pd.date_range(pd.Timestamp(inicio).replace(day=1), pd.Timestamp(fin), freq="MS")
         meses = [m for m in meses if m.date() >= inicio] or [pd.Timestamp(inicio)]
-        eje = alt.Axis(orient="top", values=[m.isoformat() for m in meses], grid=False, labelFontWeight="bold",
+        eje = alt.Axis(orient="top", values=[_dt(m) for m in meses], grid=False, labelFontWeight="bold",
                        labelExpr=f"{MESES}[month(datum.value)] + ' ' + year(datum.value)", title=None, labelAlign="left",
                        labelPadding=6, domain=False, ticks=False)
     else:
@@ -47,13 +66,13 @@ def _semana_actual(inicio: date, fin: date) -> alt.Chart | None:
     if not inicio <= hoy <= fin:
         return None
     lunes = _lunes(hoy)
-    df = pd.DataFrame({"inicio": [pd.Timestamp(lunes)], "fin": [pd.Timestamp(lunes + timedelta(days=7))]})
+    df = pd.DataFrame({"inicio": [_iso(lunes)], "fin": [_iso(lunes + timedelta(days=7))]})
     return alt.Chart(df).mark_rect(color="#8A97A0", opacity=0.18).encode(x=alt.X("inicio:T"), x2="fin:T")
 
 
 def _rejilla_semanal(inicio: date, fin: date) -> alt.Chart:
     lunes = pd.date_range(pd.Timestamp(_lunes(inicio)), pd.Timestamp(fin), freq="W-MON")
-    return alt.Chart(pd.DataFrame({"inicio": lunes})).mark_rule(color="#E3E8EC", strokeWidth=1).encode(x="inicio:T")
+    return alt.Chart(pd.DataFrame({"inicio": [_iso(x) for x in lunes]})).mark_rule(color="#E3E8EC", strokeWidth=1).encode(x="inicio:T")
 
 
 def _recortar(texto: str, semanas: int, letras_por_semana: float) -> str:
@@ -78,12 +97,15 @@ def _barras(filas: list[dict], nivel: str, fila: str, etiqueta) -> list[dict]:
     return datos
 
 
-def cronograma(niveles: dict, competiciones: list[dict], inicio: date, fin: date) -> alt.LayerChart:
+def cronograma(niveles: dict, competiciones: list[dict], inicio: date, fin: date,
+               nombre_temporada: str | None = None) -> alt.LayerChart:
     """Banderas de competiciones + barras de macro, meso y microciclos."""
     total_semanas = max(1, ((fin - inicio).days + 1) / 7)
     letras = 110 / total_semanas          # letras que caben por semana en una pantalla normal
     cada = 1 if total_semanas <= 26 else 4
-    filas = (_barras(niveles["macro"], "macro", "Macrociclo",
+    temporada = [{"nombre": nombre_temporada or "Temporada", "fecha_inicio": inicio, "fecha_fin": fin, "objetivo": None}]
+    filas = (_barras(temporada, "temp", "Temporada", lambda f, n: f"{f['nombre']} ({n} semanas)")
+             + _barras(niveles["macro"], "macro", "Macrociclo",
                      lambda f, n: _recortar(f"{f['nombre']} ({n} sem.)", n, letras))
              + _barras(niveles["meso"], "meso", "Mesociclo",
                        lambda f, n: _recortar(f"{f['nombre']} ({n} sem.)", n, letras))
@@ -98,7 +120,7 @@ def cronograma(niveles: dict, competiciones: list[dict], inicio: date, fin: date
         capas.append(actual)
     if filas:
         df = pd.DataFrame(filas)
-        df = df[(df["fin"] > pd.Timestamp(inicio)) & (df["inicio"] <= pd.Timestamp(fin))]
+        df = _fechas_texto(df[(df["fin"] > pd.Timestamp(inicio)) & (df["inicio"] <= pd.Timestamp(fin))])
         base = alt.Chart(df)
         tooltip = [alt.Tooltip("fila:N", title="Nivel"), alt.Tooltip("nombre:N", title="Ciclo"),
                    alt.Tooltip("fechas:N", title="Fechas"), alt.Tooltip("objetivo:N", title="Objetivo")]
@@ -116,6 +138,7 @@ def cronograma(niveles: dict, competiciones: list[dict], inicio: date, fin: date
                             "lugar": c.get("lugar") or "Lugar por confirmar", "distancia": c.get("distancia") or "—",
                             "estado": c.get("estado") or "provisional",
                             "fecha_txt": f"{c['fecha']:%d/%m/%Y}"} for c in comps])
+        dc = _fechas_texto(dc)
         tip = [alt.Tooltip("nombre:N", title="Competición"), alt.Tooltip("fecha_txt:N", title="Fecha"),
                alt.Tooltip("lugar:N", title="Lugar"), alt.Tooltip("distancia:N", title="Distancia"),
                alt.Tooltip("estado:N", title="Datos")]
@@ -126,7 +149,7 @@ def cronograma(niveles: dict, competiciones: list[dict], inicio: date, fin: date
             x="inicio:T", color=color, tooltip=tip))
         capas.append(alt.Chart(dc).mark_point(shape="M0,-1.2L0,1.2M0,-1.2L1.3,-0.65L0,-0.1Z", size=260, filled=True,
                                                strokeWidth=2).encode(x="inicio:T", y=y, color=color, tooltip=tip))
-    return alt.layer(*capas).properties(height=210)
+    return alt.layer(*capas).properties(height=250)
 
 
 def semanas(sesiones: list[dict], inicio: date, fin: date) -> alt.LayerChart:
@@ -149,7 +172,8 @@ def semanas(sesiones: list[dict], inicio: date, fin: date) -> alt.LayerChart:
         ses["inicio"] = ses["lunes"].map(lambda d: pd.Timestamp(d + timedelta(days=3, hours=12)))
         ses["semana"] = ses["lunes"].map(lambda d: f"{d:%d/%m} – {d + timedelta(days=6):%d/%m}")
         por_tipo["semana"] = por_tipo["lunes"].map(lambda d: f"{d:%d/%m} – {d + timedelta(days=6):%d/%m}")
-        por_tipo, ses = por_tipo.drop(columns=["lunes"]), ses.drop(columns=["lunes"])   # solo fechas serializables
+        por_tipo = _fechas_texto(por_tipo.drop(columns=["lunes"]))
+        ses = _fechas_texto(ses.drop(columns=["lunes"]))
         capas.append(alt.Chart(por_tipo).mark_bar().encode(
             x=_eje_x(inicio, fin), x2="fin:T",
             y=alt.Y("sum(n):Q", stack="zero", axis=y_axis, title=None),
@@ -161,9 +185,9 @@ def semanas(sesiones: list[dict], inicio: date, fin: date) -> alt.LayerChart:
             x="inicio:T", y="total:Q", text=alt.Text("sesiones:Q"),
             tooltip=[alt.Tooltip("semana:N", title="Semana"), alt.Tooltip("sesiones:Q", title="Sesiones")]))
     else:
-        capas.append(alt.Chart(pd.DataFrame({"inicio": [pd.Timestamp(inicio)], "n": [0]})).mark_point(opacity=0).encode(
+        capas.append(alt.Chart(pd.DataFrame({"inicio": [_iso(inicio)], "n": [0]})).mark_point(opacity=0).encode(
             x=_eje_x(inicio, fin), y=alt.Y("n:Q", axis=y_axis)))
-    return alt.layer(*capas).properties(height=190)
+    return alt.layer(*capas).properties(height=240)
 
 
 def rpe(sesiones: list[dict], feedback: dict, inicio: date, fin: date) -> alt.LayerChart:
@@ -186,6 +210,7 @@ def rpe(sesiones: list[dict], feedback: dict, inicio: date, fin: date) -> alt.La
     y_axis = alt.Axis(minExtent=ANCHO_EJE, maxExtent=ANCHO_EJE, title=None, values=[0, 2, 4, 6, 8, 10])
     df = pd.DataFrame(filas) if filas else pd.DataFrame({"inicio": [pd.Timestamp(inicio)], "RPE": [None], "Serie": ["RPE planificado"],
                                                          "sesion": [""], "fecha_txt": [""]})
+    df = _fechas_texto(df)
     series = ["RPE planificado", "Mi RPE real"]
     color = alt.Color("Serie:N", scale=alt.Scale(domain=series, range=["#8A97A0", "#0A6C86"]),
                       legend=alt.Legend(title=None, orient="bottom", direction="horizontal"))
@@ -196,4 +221,4 @@ def rpe(sesiones: list[dict], feedback: dict, inicio: date, fin: date) -> alt.La
         x=_eje_x(inicio, fin), y=y, color=color, tooltip=tip).transform_filter("datum.Serie == 'RPE planificado'"))
     capas.append(alt.Chart(df).mark_line(point=alt.OverlayMarkDef(size=40), strokeWidth=2).encode(
         x="inicio:T", y=y, color=color, tooltip=tip).transform_filter("datum.Serie == 'Mi RPE real'"))
-    return alt.layer(*capas).properties(height=200)
+    return alt.layer(*capas).properties(height=230)
