@@ -115,6 +115,7 @@ def inicio_deportista(u: Usuario) -> dict:
             "proxima": prox,
             "actividades": repo.actividades(conn, prox["id_sesion"]) if prox else [],
             "feedback_proxima": repo.feedback(conn, u.dni, prox["id_sesion"]) if prox else None,
+            "realizadas_proxima": repo.realizadas(conn, u.dni, prox["id_sesion"]) if prox else {},
             "pendientes": repo.sesiones_sin_feedback(conn, u.dni, u.deportista["id_categoria"], hoy - timedelta(days=7), hoy),
             "carga_7d": repo.carga(conn, u.dni, hoy - timedelta(days=6), hoy),
         }
