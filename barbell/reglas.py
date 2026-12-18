@@ -71,6 +71,75 @@ def carga_sesion(rpe: int | None, minutos: int | None) -> int | None:
 
 
 # ---------------------------------------------------------------------
+# ACWR (relación carga aguda : crónica) Y ALERTAS DEL ENTRENADOR
+# ---------------------------------------------------------------------
+# Zonas habituales (Gabbett, 2016): por debajo de 0,8 la carga baja respecto a lo que
+# el deportista está acostumbrado; 0,8-1,3 es la zona óptima; por encima de 1,5 sube
+# el riesgo de lesión.
+ZONAS_ACWR = [(0.8, "baja"), (1.3, "optima"), (1.5, "precaucion"), (float("inf"), "alto")]
+NOMBRE_ZONA = {"baja": "Carga baja", "optima": "Zona óptima", "precaucion": "Precaución", "alto": "Riesgo alto"}
+
+
+def acwr(cargas: dict[date, int], dia: date) -> float | None:
+    """ACWR de un día con medias móviles: carga aguda = suma de los últimos 7 días;
+    carga crónica = suma de los últimos 28 días / 4 (media semanal).
+    Sin carga crónica o con menos de 3 semanas de historial → None."""
+    con_carga = [d for d, c in cargas.items() if c and d <= dia]
+    if not con_carga or (dia - min(con_carga)).days < 21:
+        return None     # hacen falta al menos 3 semanas de historial para que la carga crónica signifique algo
+    aguda = sum(cargas.get(dia - timedelta(days=i), 0) for i in range(7))
+    cronica = sum(cargas.get(dia - timedelta(days=i), 0) for i in range(28)) / 4
+    return None if cronica <= 0 else round(aguda / cronica, 2)
+
+
+def acwr_txt(valor: float | None) -> str:
+    return "—" if valor is None else f"{valor:.2f}".replace(".", ",")
+
+
+def zona_acwr(valor: float | None) -> str | None:
+    if valor is None:
+        return None
+    return next(z for limite, z in ZONAS_ACWR if valor < limite or limite == float("inf"))
+
+
+@dataclass(frozen=True)
+class Alerta:
+    gravedad: int    # 0 = alta (rojo), 1 = media (ámbar), 2 = baja (aviso)
+    texto: str
+
+
+def alertas(feedbacks: list[dict], pendientes: int, valor_acwr: float | None, hoy: date) -> list[Alerta]:
+    """Avisos de un deportista para el panel «Necesitan atención».
+
+    `feedbacks`: sus feedbacks recientes, del más nuevo al más antiguo, con fecha, color_estado,
+    rpe_real, rpe_planificado, valoracion_fatiga y calidad_sueno. `pendientes`: sesiones de los
+    últimos días sin feedback.
+    """
+    res: list[Alerta] = []
+    ult = feedbacks[0] if feedbacks else None
+    if ult and ult["color_estado"] == "rojo" and ult["fecha"] >= hoy - timedelta(days=2):
+        res.append(Alerta(0, f"Semáforo rojo el {ult['fecha']:%d/%m}"))
+    tres = feedbacks[:3]
+    if len(tres) == 3 and all(f["valoracion_fatiga"] >= 4 for f in tres):
+        res.append(Alerta(0, "Fatiga alta en sus 3 últimos feedbacks"))
+    if len(tres) == 3 and all(f["calidad_sueno"] <= 2 for f in tres):
+        res.append(Alerta(1, "Duerme mal en sus 3 últimos feedbacks"))
+    altos = [f for f in tres if f["rpe_planificado"] is not None and f["rpe_real"] - f["rpe_planificado"] >= 2]
+    if len(altos) >= 2:
+        res.append(Alerta(1, f"RPE por encima de lo planificado en {len(altos)} de sus 3 últimas sesiones"))
+    z = zona_acwr(valor_acwr)
+    if z == "alto":
+        res.append(Alerta(0, f"ACWR {acwr_txt(valor_acwr)}: subida brusca de carga"))
+    elif z == "precaucion":
+        res.append(Alerta(1, f"ACWR {acwr_txt(valor_acwr)}: carga subiendo rápido"))
+    elif z == "baja":
+        res.append(Alerta(2, f"ACWR {acwr_txt(valor_acwr)}: carga por debajo de lo habitual"))
+    if pendientes:
+        res.append(Alerta(2, f"{pendientes} sesión(es) sin feedback en los últimos 3 días"))
+    return sorted(res, key=lambda a: a.gravedad)
+
+
+# ---------------------------------------------------------------------
 # VALIDACIONES
 # ---------------------------------------------------------------------
 def validar_rango(valor, minimo, maximo, nombre: str) -> None:
