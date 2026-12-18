@@ -50,8 +50,8 @@ def temporada():
     st.progress(avance, text=f"{round(avance * 100)} % de la temporada")
 
     # ---------------- Línea de tiempo ----------------
-    st.markdown("**Planificación de la temporada** · competiciones ⚑, macrociclos, mesociclos y microciclos")
-    st.altair_chart(lt.cronograma(t["niveles"], t["competiciones"], inicio, fin), use_container_width=True)
+    st.markdown("**Planificación de la temporada** · competiciones ⚑, temporada, macrociclos, mesociclos y microciclos")
+    st.altair_chart(lt.cronograma(t["niveles"], t["competiciones"], inicio, fin, temp["nombre"]), use_container_width=True)
     st.markdown("**Actividades planificadas por semana** · el número de arriba es el de sesiones")
     st.altair_chart(lt.semanas(t["sesiones"], inicio, fin), use_container_width=True)
     st.markdown("**RPE de cada sesión**" + (" · planificado y el tuyo real" if u.rol == "deportista" else " · planificado"))
