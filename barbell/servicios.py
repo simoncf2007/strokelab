@@ -248,8 +248,16 @@ def temporada(u: Usuario, id_categoria: int) -> dict:
         raise ErrorPermiso("Solo puedes ver la temporada de tu categoría.")
     with db.lectura() as conn:
         temps = repo.temporadas_categoria(conn, id_categoria)
-        return {"temporadas": temps, "ciclos": repo.ciclos_categoria(conn, id_categoria),
-                "competiciones": repo.competiciones(conn, [t["id_temporada"] for t in temps])}
+        datos = {"temporadas": temps, "ciclos": repo.ciclos_categoria(conn, id_categoria),
+                 "competiciones": repo.competiciones(conn, [t["id_temporada"] for t in temps]),
+                 "niveles": repo.ciclos_por_nivel(conn, id_categoria), "sesiones": [], "feedback": {}}
+        if temps:
+            desde = min(t["fecha_inicio"] for t in temps)
+            hasta = max(t["fecha_fin"] for t in temps)
+            datos["sesiones"] = repo.sesiones_con_actividades(conn, id_categoria, desde, hasta)
+            if u.rol == "deportista":   # su propio RPE real, para compararlo con el planificado
+                datos["feedback"] = repo.feedback_por_sesion(conn, u.dni, desde, hasta)
+        return datos
 
 
 # ---------------------------------------------------------------------
