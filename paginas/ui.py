@@ -31,6 +31,7 @@ def estilos() -> None:
     st.markdown("""
     <style>
       .chip {display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:0.85rem;font-weight:600;white-space:nowrap}
+      .alertas {display:flex;flex-wrap:wrap;gap:6px;margin-top:4px} .alertas .chip {white-space:normal}
       .punto {width:9px;height:9px;border-radius:50%;display:inline-block}
       .semaforo {border-radius:16px;padding:14px 16px;margin:4px 0 10px}
       .semaforo h3 {margin:0 0 4px;font-size:1.35rem}
