@@ -152,6 +152,26 @@ def guardar_feedback(u: Usuario, id_sesion: int, valores: dict) -> reglas.Semafo
     return sem
 
 
+def sesion_como_planificada(u: Usuario, id_sesion: int) -> int:
+    """«La hice tal cual estaba planificada»: registra como realizadas, con los datos del plan,
+    las actividades de la sesión que aún no tienen datos reales. Devuelve cuántas registra."""
+    exigir(u, "deportista")
+    n = 0
+    with db.transaccion() as conn:
+        s = _sesion_visible(conn, u, id_sesion)
+        if s["fecha"] > date.today():
+            raise ErrorValidacion("Aún no puedes registrar una sesión futura.")
+        hechas = repo.realizadas(conn, u.dni, id_sesion)
+        for a in repo.actividades(conn, id_sesion):
+            if a["id_actividad"] in hechas:
+                continue
+            copia = {"distancia_km": a["distancia_estimada_km"]} if a["tipo"] == "agua" else {}
+            repo.guardar_realizada(conn, u.dni, a["id_actividad"], a["tipo"],
+                                   limpiar_campos(CAMPOS_REALIZADA[a["tipo"]], copia), None)
+            n += 1
+    return n
+
+
 def _nombre_seguro(nombre: str) -> str:
     base = re.sub(r"[^A-Za-z0-9._-]", "_", nombre)[-60:]
     return base or "archivo"
