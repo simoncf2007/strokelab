@@ -288,8 +288,18 @@ def grupo(u: Usuario) -> dict:
     exigir(u, "entrenador")
     hoy = date.today()
     with db.lectura() as conn:
-        return {"deportistas": repo.grupo(conn, hoy - timedelta(days=7)), "sesiones_hoy": repo.sesiones_del_dia(conn, hoy),
-                "categorias": repo.categorias(conn)}
+        deps = repo.grupo(conn, hoy - timedelta(days=7))
+        fbs = repo.feedbacks_desde(conn, hoy - timedelta(days=14))
+        cargas = repo.cargas_diarias(conn, hoy - timedelta(days=27), hoy)
+        pend = repo.pendientes_por_deportista(conn, hoy - timedelta(days=3), hoy - timedelta(days=1))
+        res = {"deportistas": deps, "sesiones_hoy": repo.sesiones_del_dia(conn, hoy), "categorias": repo.categorias(conn)}
+    # ACWR y avisos de cada deportista (reglas en Python puro)
+    for d in deps:
+        mias = {c["fecha"]: c["carga"] for c in cargas if c["dni"] == d["dni"]}
+        d["acwr"] = reglas.acwr(mias, hoy)
+        d["zona_acwr"] = reglas.zona_acwr(d["acwr"])
+        d["alertas"] = reglas.alertas([f for f in fbs if f["dni"] == d["dni"]], pend.get(d["dni"], 0), d["acwr"], hoy)
+    return res
 
 
 def ficha(u: Usuario, dni: str) -> dict:
@@ -305,8 +315,20 @@ def ficha(u: Usuario, dni: str) -> dict:
             "carga_7d": repo.carga(conn, dni, hoy - timedelta(days=6), hoy),
             "carga_4sem": round(repo.carga(conn, dni, hoy - timedelta(days=34), hoy - timedelta(days=7)) / 4),
             "periodos": repo.periodos(conn, dni, 6) if d["sexo"] == "mujer" else [],
+            "acwr": _serie_acwr(repo.cargas_diarias(conn, hoy - timedelta(days=90 + 27), hoy, dni), hoy, 90),
             "categorias": repo.categorias(conn),
         }
+
+
+def _serie_acwr(filas: list[dict], hoy: date, dias: int) -> list[dict]:
+    """ACWR de cada uno de los últimos `dias` días (para la gráfica de la ficha)."""
+    cargas = {f["fecha"]: f["carga"] for f in filas}
+    serie = []
+    for i in range(dias - 1, -1, -1):
+        dia = hoy - timedelta(days=i)
+        v = reglas.acwr(cargas, dia)
+        serie.append({"fecha": dia, "acwr": v, "zona": reglas.zona_acwr(v), "carga": cargas.get(dia, 0)})
+    return serie
 
 
 def realizadas_de(u: Usuario, dni: str, id_sesion: int) -> dict:
