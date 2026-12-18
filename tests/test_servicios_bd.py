@@ -184,6 +184,23 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
         with self.assertRaises(ErrorPermiso):      # Ana es de otra categoría
             servicios.guardar_actividad_realizada(self.ana, car["id_actividad"], {"distancia_km": 1})
 
+    def test_sesion_tal_cual_planificada(self):
+        s, agua = self._ultima_actividad(self.ana, "agua")
+        d = servicios.detalle_sesion(self.ana, s["id_sesion"])
+        ya = len(d["realizadas"])
+        n = servicios.sesion_como_planificada(self.ana, s["id_sesion"])
+        self.assertEqual(n, len(d["actividades"]) - ya)
+        r = servicios.detalle_sesion(self.ana, s["id_sesion"])["realizadas"]
+        self.assertEqual(set(r), {a["id_actividad"] for a in d["actividades"]})
+        if agua["id_actividad"] not in d["realizadas"] and agua["distancia_estimada_km"] is not None:
+            self.assertEqual(float(r[agua["id_actividad"]]["distancia_km"]), float(agua["distancia_estimada_km"]))
+        self.assertEqual(servicios.sesion_como_planificada(self.ana, s["id_sesion"]), 0, "no debe duplicar ni pisar datos")
+        with self.assertRaises(ErrorPermiso):
+            servicios.sesion_como_planificada(self.beto, s["id_sesion"])
+        lista, _ = servicios.mis_sesiones(self.ana, date.today() + timedelta(days=1), date.today() + timedelta(days=7))
+        with self.assertRaises(ErrorValidacion):
+            servicios.sesion_como_planificada(self.ana, lista[0]["id_sesion"])
+
     # --- planificación ------------------------------------------------
     def test_generar_microciclos_no_duplica(self):
         meso = self.conn.execute("select id_mesociclo from mesociclo order by id_mesociclo limit 1").scalar()
