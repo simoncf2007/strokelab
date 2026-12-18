@@ -39,7 +39,7 @@ if usuario is None:
 elif usuario.rol == "pendiente":
     paginas = [pagina(acceso.completar_perfil, "Completar perfil", "perfil-nuevo", ":material/badge:", True)]
 elif usuario.rol == "deportista":
-    paginas = [pagina(deportista.inicio, "Inicio", "inicio", ":material/home:", True),
+    paginas = [pagina(deportista.inicio, "Hoy", "inicio", ":material/today:", True),
                pagina(deportista.sesiones, "Mis sesiones", "sesiones", ":material/rowing:"),
                pagina(temporada.temporada, "Temporada", "temporada", ":material/calendar_month:")]
     if usuario.deportista["sexo"] == "mujer":
