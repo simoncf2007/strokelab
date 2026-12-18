@@ -132,7 +132,7 @@ def _detalle(u, id_sesion: int):
     if futura:
         st.info("Podrás enviar el feedback el día de la sesión.")
         return
-    _feedback(u, s, d["feedback"])
+    _feedback(u, s, d["feedback"], d["actividades"], d["realizadas"])
 
 
 def _plan_texto(a: dict) -> str:
@@ -183,20 +183,61 @@ def _actividad(u, a: dict, real: dict | None, futura: bool):
                     st.download_button("Descargar archivo GPS", r[1], file_name=r[0], key=f"{clave}_desc")
 
 
-def _feedback(u, s: dict, previo: dict | None):
+ETIQUETAS_NOTAS = ["Molestias hombro", "Molestias espalda", "Molestias muñeca", "Estiramientos", "Siesta",
+                   "Poca comida", "Buenas sensaciones", "Malas sensaciones"]
+
+
+def _separar_notas(notas: str | None) -> tuple[list[str], str]:
+    """Notas guardadas → (etiquetas rápidas marcadas, texto libre). Formato: «Etiqueta, Etiqueta · texto»."""
+    if not notas:
+        return [], ""
+    cabeza, _, resto = notas.partition(" · ")
+    partes = [x.strip() for x in cabeza.split(",")]
+    if partes and all(x in ETIQUETAS_NOTAS for x in partes):
+        return partes, resto
+    return [], notas
+
+
+def _feedback(u, s: dict, previo: dict | None, actividades: list[dict], realizadas: dict):
+    """Feedback rápido: un toque por pregunta, pensado para el móvil."""
     k = f"fb_{s['id_sesion']}"
-    rpe_ini = previo["rpe_real"] if previo else (s["rpe_planificado"] if s["rpe_planificado"] is not None else 5)
-    rpe = st.slider(f"RPE real (planificado: {s['rpe_planificado'] if s['rpe_planificado'] is not None else '—'})",
-                    0, 10, rpe_ini, key=f"{k}_rpe")
-    st.caption(f"{rpe} · {TEXTOS_RPE[rpe]}")
+    plan = s["rpe_planificado"]
+    pendientes = [a for a in actividades if a["id_actividad"] not in realizadas]
+    if pendientes and st.button("✓ La hice tal cual estaba planificada", use_container_width=True, key=f"{k}_plan",
+                                help="Registra las actividades con los datos del plan y pone el RPE previsto."):
+        n = ui.ejecutar(servicios.sesion_como_planificada, u, s["id_sesion"])
+        if n is not None:
+            if plan is not None:
+                st.session_state[f"{k}_rpe"] = plan
+            st.toast(f"{n} actividad(es) registradas como planificadas. Revisa el RPE y guarda el feedback.")
+            st.rerun()
+
+    st.markdown(f"**¿Cuánto te ha costado?** (RPE{f' · previsto {plan}' if plan is not None else ''})")
+    rpe_ini = previo["rpe_real"] if previo else (plan if plan is not None else 5)
+    rpe = st.segmented_control("RPE real", list(range(0, 11)), key=f"{k}_rpe", label_visibility="collapsed",
+                               **({} if f"{k}_rpe" in st.session_state else {"default": rpe_ini}))
+    if rpe is not None:
+        st.caption(f"{rpe} · {TEXTOS_RPE[rpe]}")
     valores = {"rpe_real": rpe}
     for nombre, titulo, textos in ESCALAS:
-        ini = previo[nombre] if previo else 3
-        valores[nombre] = st.radio(titulo, [1, 2, 3, 4, 5], index=ini - 1, horizontal=True, key=f"{k}_{nombre}",
-                                   format_func=lambda n, t=textos: f"{n} · {t[n - 1]}")
-    valores["notas_recuperacion"] = st.text_area("Notas de recuperación", value=(previo or {}).get("notas_recuperacion") or "",
-                                                 placeholder="Estiramientos, siesta, molestias, sensaciones con la pala…", key=f"{k}_notas")
-    sem = reglas.calcular_semaforo(rpe, s["rpe_planificado"], valores["valoracion_fatiga"], valores["calidad_sueno"],
+        st.markdown(f"**{titulo}**")
+        v = st.segmented_control(titulo, [1, 2, 3, 4, 5], default=previo[nombre] if previo else 3,
+                                 key=f"{k}_{nombre}", label_visibility="collapsed")
+        st.caption(f"1 = {textos[0]} · 5 = {textos[4]}" if v is None else f"{v} · {textos[v - 1]}")
+        valores[nombre] = v
+
+    marcadas, libre = _separar_notas((previo or {}).get("notas_recuperacion"))
+    st.markdown("**¿Algo más?** (opcional)")
+    chips = st.pills("Notas rápidas", ETIQUETAS_NOTAS, selection_mode="multi", default=marcadas,
+                     key=f"{k}_chips", label_visibility="collapsed") or []
+    texto = st.text_input("Otra nota", value=libre, placeholder="Escribe algo más si quieres…", key=f"{k}_notas",
+                          label_visibility="collapsed")
+    valores["notas_recuperacion"] = " · ".join(x for x in [", ".join(chips), (texto or "").strip()] if x)
+
+    if any(v is None for v in valores.values() if not isinstance(v, str)):
+        st.info("Marca un valor en cada pregunta para ver tu semáforo y guardar.")
+        return
+    sem = reglas.calcular_semaforo(rpe, plan, valores["valoracion_fatiga"], valores["calidad_sueno"],
                                    valores["estres"], valores["estado"])
     carga = reglas.carga_sesion(rpe, s["duracion"])
     ui.tarjeta_semaforo(sem.color, f"Así quedará tu semáforo. Carga de la sesión: {carga if carga is not None else '—'} UA.",
