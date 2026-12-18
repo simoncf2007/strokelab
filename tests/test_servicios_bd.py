@@ -99,6 +99,11 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
         g = servicios.grupo(self.entrenador)
         fila = next(x for x in g["deportistas"] if x["dni"] == self.ana.dni)
         self.assertEqual(fila["color_estado"], "verde")
+        self.assertIn("alertas", fila)
+        self.assertIsNone(fila["acwr"], "con menos de 3 semanas de historial no hay ACWR")
+        serie = servicios.ficha(self.entrenador, self.ana.dni)["acwr"]
+        self.assertEqual(len(serie), 90)
+        self.assertEqual(serie[-1]["fecha"], date.today())
 
     def test_feedback_de_sesion_futura_no_permitido(self):
         lista, _ = servicios.mis_sesiones(self.ana, date.today() + timedelta(days=1), date.today() + timedelta(days=7))
