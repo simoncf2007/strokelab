@@ -249,6 +249,37 @@ def grupo(conn, desde: date) -> list[dict]:
     """, desde=desde)
 
 
+def feedbacks_desde(conn, desde: date) -> list[dict]:
+    """Feedbacks de todos los deportistas desde una fecha (más nuevo primero)."""
+    return _todas(conn, """
+        select r.dni, s.fecha, r.color_estado, r.rpe_real, s.rpe_planificado, r.valoracion_fatiga, r.calidad_sueno
+        from realiza r join sesion s using (id_sesion) where s.fecha >= :d
+        order by r.dni, s.fecha desc, r.actualizado_en desc
+    """, d=desde)
+
+
+def cargas_diarias(conn, desde: date, hasta: date, dni: str | None = None) -> list[dict]:
+    """Carga (RPE real × minutos) de cada deportista y día."""
+    return _todas(conn, """
+        select r.dni, s.fecha, sum(r.rpe_real * coalesce(s.duracion, 0))::int as carga
+        from realiza r join sesion s using (id_sesion)
+        where s.fecha between :d and :h and (cast(:dni as text) is null or r.dni = :dni)
+        group by r.dni, s.fecha
+    """, d=desde, h=hasta, dni=dni)
+
+
+def pendientes_por_deportista(conn, desde: date, hasta: date) -> dict[str, int]:
+    """Nº de sesiones de su categoría sin feedback entre dos fechas, por deportista."""
+    filas = _todas(conn, """
+        select d.dni, count(*)::int as n
+        from deportista d join sesion s on s.id_categoria = d.id_categoria
+        where s.fecha between :d and :h
+          and not exists (select 1 from realiza r where r.id_sesion = s.id_sesion and r.dni = d.dni)
+        group by d.dni
+    """, d=desde, h=hasta)
+    return {f["dni"]: f["n"] for f in filas}
+
+
 def sesiones_del_dia(conn, dia: date) -> list[dict]:
     return _todas(conn, "select * from v_sesion where fecha = :d order by categoria", d=dia)
 
