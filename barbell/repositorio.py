@@ -309,6 +309,25 @@ def ciclos_categoria(conn, id_categoria: int) -> list[dict]:
     """, c=id_categoria)
 
 
+def ciclos_por_nivel(conn, id_categoria: int) -> dict[str, list[dict]]:
+    """Macro, meso y microciclos de la categoría, cada nivel por separado (para la línea de tiempo)."""
+    return {
+        "macro": _todas(conn, "select * from macrociclo where id_categoria = :c order by fecha_inicio", c=id_categoria),
+        "meso": _todas(conn, "select * from mesociclo where id_categoria = :c order by fecha_inicio", c=id_categoria),
+        "micro": _todas(conn, "select * from microciclo where id_categoria = :c order by fecha_inicio", c=id_categoria),
+    }
+
+
+def sesiones_con_actividades(conn, id_categoria: int, desde: date, hasta: date) -> list[dict]:
+    """Una fila por actividad planificada (o por sesión si no tiene actividades), para resumir por semanas."""
+    return _todas(conn, """
+        select s.id_sesion, s.fecha, s.objetivo, s.rpe_planificado, s.duracion, a.tipo
+        from sesion s left join actividad a using (id_sesion)
+        where s.id_categoria = :c and s.fecha between :d and :h
+        order by s.fecha, s.id_sesion
+    """, c=id_categoria, d=desde, h=hasta)
+
+
 def competiciones(conn, ids_temporada: list[int]) -> list[dict]:
     if not ids_temporada:
         return []
