@@ -73,21 +73,6 @@ def rpe(df: pd.DataFrame) -> alt.Chart:
     ).properties(height=260)
 
 
-def bienestar_conjunto(df: pd.DataFrame) -> alt.Chart:
-    """Los cuatro parámetros juntos. Pulsando en la leyenda se resalta uno."""
-    nombres = [n for _, n, _, _ in PARAMETROS]
-    largo = df.melt(id_vars=["Fecha", "Sesión", "Semáforo"], value_vars=nombres, var_name="Parámetro", value_name="Valor")
-    resalte = alt.selection_point(fields=["Parámetro"], bind="legend")
-    return alt.Chart(largo).mark_line(point=alt.OverlayMarkDef(size=60), strokeWidth=2.5).encode(
-        x=_EJE_FECHA,
-        y=alt.Y("Valor:Q", scale=alt.Scale(domain=[1, 5]), axis=alt.Axis(values=[1, 2, 3, 4, 5]), title="Valoración (1-5)"),
-        color=alt.Color("Parámetro:N", scale=alt.Scale(domain=nombres, range=[c for _, _, c, _ in PARAMETROS]),
-                        legend=_leyenda("Parámetro (pulsa uno para resaltarlo)")),
-        opacity=alt.condition(resalte, alt.value(1), alt.value(0.12)),
-        tooltip=_TOOLTIP_BASE + [alt.Tooltip("Parámetro:N"), alt.Tooltip("Valor:Q")],
-    ).add_params(resalte).properties(height=280)
-
-
 def parametro(df: pd.DataFrame, nombre: str, color: str, lectura: str) -> alt.Chart:
     """Un parámetro de bienestar: línea con la media de esos días como referencia."""
     datos = df.assign(Serie=nombre)
@@ -133,14 +118,11 @@ def historial(hist: list[dict]) -> None:
     st.markdown("**RPE planificado vs real**")
     st.altair_chart(rpe(df), use_container_width=True)
 
-    st.markdown("**Bienestar: los cuatro parámetros juntos**")
-    st.altair_chart(bienestar_conjunto(df), use_container_width=True)
-
-    st.markdown("**Cada parámetro por separado**")
-    for fila in (PARAMETROS[:2], PARAMETROS[2:]):
-        cols = st.columns(2)
-        for col, (_, nombre, color, lectura) in zip(cols, fila):
-            col.altair_chart(parametro(df, nombre, color, lectura), use_container_width=True)
+    st.markdown("**Bienestar**")
+    nombres = [n for _, n, _, _ in PARAMETROS]
+    elegido = st.selectbox("Parámetro de bienestar", nombres, index=0, key="graf_bienestar")
+    _, nombre, color, lectura = next(p for p in PARAMETROS if p[1] == elegido)
+    st.altair_chart(parametro(df, nombre, color, lectura), use_container_width=True)
 
     st.markdown("**Carga de cada sesión (RPE × minutos)**")
     st.altair_chart(carga(df), use_container_width=True)
