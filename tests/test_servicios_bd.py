@@ -226,6 +226,9 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
         self.assertEqual(importar("act-3", "KAYAKING", "2020-01-01"), "sin_actividad_planificada")
         self.assertEqual(self.conn.execute(
             "select importar_actividad_garmin('nadie', 'x', 'RUNNING', current_date, 1, 1, 1, '5:00')").scalar(), "usuario_desconocido")
+        from barbell import repositorio
+        completo = repositorio.deportista_por_usuario(self.conn, self.beto.id)
+        self.assertEqual((completo["dni"], completo["sexo"]), (dni, "hombre"))   # el inicio de sesión necesita la ficha completa
         estado = servicios.garmin_estado(self.beto)
         self.assertTrue(estado["conectado"])
         self.assertNotIn("token_acceso", estado)                 # los tokens nunca salen del servidor
