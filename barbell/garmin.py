@@ -30,7 +30,7 @@ import streamlit as st
 from barbell.reglas import ErrorValidacion
 
 AUTORIZAR = "https://connect.garmin.com/oauth2Confirm"
-TOKEN_POR_DEFECTO = "https://diauth.garmin.com/di-oauth2-service/oauth/token"
+TOKEN_POR_DEFECTO = "https://connectapi.garmin.com/di-oauth2-service/oauth/token"
 API = "https://apis.garmin.com/wellness-api/rest"
 VALIDEZ_ESTADO = 15 * 60   # segundos
 
