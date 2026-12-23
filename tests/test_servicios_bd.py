@@ -206,6 +206,35 @@ class ServiciosConBaseDeDatos(unittest.TestCase):
         with self.assertRaises(ErrorValidacion):
             servicios.sesion_como_planificada(self.ana, lista[0]["id_sesion"])
 
+    # --- Garmin -------------------------------------------------------
+    def test_importar_actividad_garmin(self):
+        s, agua = self._ultima_actividad(self.beto, "agua")
+        dni = self.beto.dni
+        self.conn.execute(f"delete from realiza_agua where dni = '{dni}' and id_actividadagua = {agua['id_actividadagua']}")
+        self.conn.execute(f"insert into conexion_garmin (dni, id_usuario_garmin, token_acceso, token_refresco, caduca_acceso) "
+                          f"values ('{dni}', 'g-beto', 'a', 'r', now()) on conflict (dni) do nothing")
+
+        def importar(id_g, tipo, fecha, km=10.5):
+            return self.conn.execute(
+                f"select importar_actividad_garmin('g-beto', '{id_g}', '{tipo}', date '{fecha}', {km}, 11.2, 15.0, null)").scalar()
+
+        self.assertEqual(importar("act-1", "KAYAKING", s["fecha"]), "importada_agua")
+        r = servicios.detalle_sesion(self.beto, s["id_sesion"])["realizadas"][agua["id_actividad"]]
+        self.assertEqual(float(r["distancia_km"]), 10.5)
+        self.assertEqual(importar("act-1", "KAYAKING", s["fecha"]), "repetida")
+        self.assertEqual(importar("act-2", "YOGA", s["fecha"]), "tipo_no_usado")
+        self.assertEqual(importar("act-3", "KAYAKING", "2020-01-01"), "sin_actividad_planificada")
+        self.assertEqual(self.conn.execute(
+            "select importar_actividad_garmin('nadie', 'x', 'RUNNING', current_date, 1, 1, 1, '5:00')").scalar(), "usuario_desconocido")
+        estado = servicios.garmin_estado(self.beto)
+        self.assertTrue(estado["conectado"])
+        self.assertNotIn("token_acceso", estado)                 # los tokens nunca salen del servidor
+        self.assertEqual(estado["importadas"][0]["tipo"], "agua")
+        servicios.garmin_desconectar(self.beto)                  # Garmin no responde en las pruebas: se borra igual
+        self.assertFalse(servicios.garmin_estado(self.beto)["conectado"])
+        n = self.conn.execute(f"select count(*) from realiza_agua where dni = '{dni}' and id_actividad_garmin = 'act-1'").scalar()
+        self.assertEqual(n, 1, "lo ya importado se conserva al desconectar")
+
     # --- planificación ------------------------------------------------
     def test_generar_microciclos_no_duplica(self):
         meso = self.conn.execute("select id_mesociclo from mesociclo order by id_mesociclo limit 1").scalar()
