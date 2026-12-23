@@ -449,10 +449,6 @@ def insertar_sesion_si_no_existe(conn, id_categoria: int, d: dict) -> int:
 # ---------------------------------------------------------------------
 # CONEXIÓN CON GARMIN (los tokens solo los lee el servidor)
 # ---------------------------------------------------------------------
-def deportista_por_usuario(conn, user_id: str) -> dict | None:
-    return _una(conn, "select dni, nombre from deportista where user_id = cast(:u as uuid)", u=user_id)
-
-
 def conexion_garmin(conn, dni: str) -> dict | None:
     return _una(conn, "select * from conexion_garmin where dni = :dni", dni=dni)
 
