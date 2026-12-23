@@ -444,3 +444,57 @@ def insertar_sesion_si_no_existe(conn, id_categoria: int, d: dict) -> int:
         values (:fecha, :objetivo, :rpe_planificado, :duracion, :c)
         on conflict (id_categoria, fecha, objetivo) do nothing
     """), {**{k: d.get(k) for k in ("fecha", "objetivo", "rpe_planificado", "duracion")}, "c": id_categoria}).rowcount
+
+
+# ---------------------------------------------------------------------
+# CONEXIÓN CON GARMIN (los tokens solo los lee el servidor)
+# ---------------------------------------------------------------------
+def deportista_por_usuario(conn, user_id: str) -> dict | None:
+    return _una(conn, "select dni, nombre from deportista where user_id = cast(:u as uuid)", u=user_id)
+
+
+def conexion_garmin(conn, dni: str) -> dict | None:
+    return _una(conn, "select * from conexion_garmin where dni = :dni", dni=dni)
+
+
+def dni_de_usuario_garmin(conn, id_usuario_garmin: str) -> str | None:
+    return _valor(conn, "select dni from conexion_garmin where id_usuario_garmin = :g", g=id_usuario_garmin)
+
+
+def guardar_conexion_garmin(conn, dni: str, id_usuario_garmin: str, t: dict, permisos: list[str]) -> None:
+    conn.execute(text("""
+        insert into conexion_garmin (dni, id_usuario_garmin, token_acceso, token_refresco, caduca_acceso, caduca_refresco, permisos)
+        values (:dni, :g, :ta, :tr, :ca, :cr, cast(:p as text[]))
+        on conflict (dni) do update set id_usuario_garmin = excluded.id_usuario_garmin, token_acceso = excluded.token_acceso,
+            token_refresco = excluded.token_refresco, caduca_acceso = excluded.caduca_acceso,
+            caduca_refresco = excluded.caduca_refresco, permisos = excluded.permisos, fecha_conexion = now()
+    """), {"dni": dni, "g": id_usuario_garmin, "ta": t["token_acceso"], "tr": t["token_refresco"],
+           "ca": t["caduca_acceso"], "cr": t["caduca_refresco"], "p": "{" + ",".join(permisos) + "}"})
+
+
+def actualizar_tokens_garmin(conn, dni: str, t: dict) -> None:
+    conn.execute(text("""
+        update conexion_garmin set token_acceso = :ta, token_refresco = :tr, caduca_acceso = :ca, caduca_refresco = :cr
+        where dni = :dni
+    """), {"dni": dni, "ta": t["token_acceso"], "tr": t["token_refresco"], "ca": t["caduca_acceso"], "cr": t["caduca_refresco"]})
+
+
+def borrar_conexion_garmin(conn, dni: str) -> None:
+    conn.execute(text("delete from conexion_garmin where dni = :dni"), {"dni": dni})
+
+
+def importadas_garmin(conn, dni: str, limite: int = 10) -> list[dict]:
+    """Últimas actividades que han llegado desde Garmin."""
+    return _todas(conn, """
+        select s.fecha, a.tipo, s.objetivo from (
+            select id_actividadagua as idx, 'agua' as t from realiza_agua where dni = :dni and id_actividad_garmin is not null
+            union all select id_actividadgimnasio, 'gimnasio' from realiza_gimnasio where dni = :dni and id_actividad_garmin is not null
+            union all select id_actividadcarrera, 'carrera' from realiza_carrera where dni = :dni and id_actividad_garmin is not null
+        ) r
+        join actividad a on a.id_actividad = case r.t
+            when 'agua' then (select id_actividad from actividad_agua where id_actividadagua = r.idx)
+            when 'gimnasio' then (select id_actividad from actividad_gimnasio where id_actividadgimnasio = r.idx)
+            else (select id_actividad from actividad_carrera where id_actividadcarrera = r.idx) end
+        join sesion s using (id_sesion)
+        order by s.fecha desc limit :l
+    """, dni=dni, l=limite)
