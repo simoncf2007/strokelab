@@ -186,5 +186,47 @@ class Alertas(unittest.TestCase):
         self.assertTrue(any("sin feedback" in a.texto for a in al))
 
 
+class ConexionGarmin(unittest.TestCase):
+    """El «state» firmado del botón Conectar con Garmin (sin contactar con Garmin)."""
+
+    def setUp(self):
+        from unittest import mock
+        from barbell import garmin
+        self.garmin = garmin
+        conf = {"client_id": "id-de-prueba", "client_secret": "secreto-de-prueba", "redirect_uri": "https://app.test/"}
+        self.parche = mock.patch.object(garmin, "_conf", lambda k, d=None: conf.get(k, d))
+        self.parche.start()
+
+    def tearDown(self):
+        self.parche.stop()
+
+    def _estado(self, url):
+        from urllib.parse import parse_qs, urlparse
+        q = parse_qs(urlparse(url).query)
+        return q["state"][0], q["code_challenge"][0], q
+
+    def test_enlace_y_vuelta(self):
+        url = self.garmin.enlace("uuid-ana", ahora=1000)
+        estado, reto, q = self._estado(url)
+        self.assertTrue(url.startswith("https://connect.garmin.com/oauth2Confirm?"))
+        self.assertEqual(q["code_challenge_method"], ["S256"])
+        self.assertNotIn("uuid-ana", url)                      # el id va codificado y firmado
+        usuario, verificador = self.garmin.leer_estado(estado, ahora=1100)
+        self.assertEqual(usuario, "uuid-ana")
+        self.assertTrue(43 <= len(verificador) <= 128)
+        import base64, hashlib
+        calc = base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest()).rstrip(b"=").decode()
+        self.assertEqual(calc, reto)                            # PKCE S256 correcto
+
+    def test_estado_manipulado_o_caducado(self):
+        estado, _, _ = self._estado(self.garmin.enlace("uuid-ana", ahora=1000))
+        with self.assertRaises(ErrorValidacion):
+            self.garmin.leer_estado(estado[:-2] + "xx", ahora=1100)
+        with self.assertRaises(ErrorValidacion):
+            self.garmin.leer_estado(estado, ahora=1000 + 16 * 60)
+        with self.assertRaises(ErrorValidacion):
+            self.garmin.leer_estado("basura", ahora=1100)
+
+
 if __name__ == "__main__":
     unittest.main()
