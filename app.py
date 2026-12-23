@@ -25,7 +25,13 @@ if faltan:
     st.caption("Tienes un ejemplo en `.streamlit/secrets.toml.example`.")
     st.stop()
 
-# 2) Páginas según el rol del usuario
+# 2) Vuelta desde Garmin tras «Conectar con Garmin» (?code=…&state=… o ?error=…)
+qp = st.query_params
+if "state" in qp and ("code" in qp or "error" in qp):
+    deportista.vuelta_garmin(qp.get("code"), qp.get("state"), qp.get("error"))
+    st.stop()
+
+# 3) Páginas según el rol del usuario
 usuario = auth.usuario_actual()
 
 def pagina(funcion, titulo, ruta, icono, por_defecto=False):
