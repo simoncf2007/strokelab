@@ -322,9 +322,57 @@ def perfil():
                      ("Categoría", f"{d['categoria']} ({d['edad_minima'] or '?'}–{d['edad_maxima'] or '?'} años)")]:
             st.markdown(f"**{k}:** {v}")
         st.caption("Para cambiar estos datos, habla con tu entrenador.")
+    _garmin(u)
     with st.form("perfil_editar"):
         objetivo = st.text_area("Objetivo", value=d["objetivo"] or "")
         if st.form_submit_button("Guardar cambios", type="primary"):
             if ui.ejecutar(servicios.actualizar_mi_perfil, u, objetivo, exito="Datos actualizados"):
                 auth.recargar()
                 st.rerun()
+
+
+# ---------------------------------------------------------------------
+def _garmin(u):
+    """Conectar o desconectar el reloj Garmin: los entrenamientos llegan solos."""
+    g = ui.ejecutar(servicios.garmin_estado, u)
+    if not g:
+        return
+    with st.container(border=True):
+        st.markdown("**Garmin Connect**")
+        if not g["configurado"]:
+            st.caption("La conexión con Garmin estará disponible pronto.")
+            return
+        if not g["conectado"]:
+            st.caption("Conecta tu Garmin y tus entrenamientos de agua, carrera y gimnasio se guardarán solos "
+                       "en la sesión planificada de ese día. Solo se leen tus actividades; puedes desconectarlo cuando quieras.")
+            enlace = ui.ejecutar(servicios.garmin_enlace, u)
+            if enlace:
+                st.link_button("Conectar con Garmin", enlace, type="primary", use_container_width=True)
+            return
+        st.markdown(ui.chip("verde", f"Conectado desde el {ui.fecha_txt(g['desde'].date())}"), unsafe_allow_html=True)
+        if "ACTIVITY_EXPORT" not in g["permisos"]:
+            st.warning("En Garmin no has dado permiso para compartir actividades. Desconecta y vuelve a conectar "
+                       "marcando «Actividades».")
+        if g["importadas"]:
+            st.caption("Últimas actividades recibidas de Garmin: " + " · ".join(
+                f"{ui.fecha_txt(x['fecha'])} {NOMBRE_TIPO[x['tipo']].lower()}" for x in g["importadas"][:5]))
+        else:
+            st.caption("Aún no ha llegado ninguna actividad. Aparecerán al sincronizar el reloj después de entrenar.")
+        if st.button("Desconectar Garmin", key="garmin_fuera"):
+            if ui.ejecutar(servicios.garmin_desconectar, u, exito="Garmin desconectado"):
+                st.rerun()
+
+
+def vuelta_garmin(codigo: str | None, estado: str | None, error: str | None):
+    """Pantalla a la que vuelve Garmin después de dar (o no) el permiso."""
+    st.title("Garmin Connect")
+    if error or not codigo:
+        st.warning("No se ha conectado Garmin (has cancelado o no has dado permiso).")
+    else:
+        with st.spinner("Conectando con Garmin…"):
+            nombre = ui.ejecutar(servicios.garmin_completar, codigo, estado)
+        if nombre:
+            st.success(f"Listo, {nombre}: tu Garmin está conectado. Tus próximos entrenamientos llegarán solos.")
+    st.query_params.clear()
+    if st.button("Volver a la app", type="primary"):
+        st.rerun()
