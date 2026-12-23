@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
-from barbell import db, importacion, reglas, repositorio as repo, supabase_http as sh
+from barbell import db, garmin, importacion, reglas, repositorio as repo, supabase_http as sh
 from barbell.auth import ErrorPermiso, Usuario, exigir
 from barbell.esquema import CAMPOS_ACTIVIDAD, CAMPOS_REALIZADA, TABLAS, Campo
 from barbell.reglas import ErrorValidacion
@@ -436,3 +436,63 @@ def guardar_importacion(u: Usuario, filas: list[importacion.FilaImportada]) -> d
             guardadas += repo.insertar_sesion_si_no_existe(conn, f.id_categoria, f.datos)
     return {"guardadas": guardadas, "omitidas": len(nuevas) - guardadas + sum(f.estado == "existe" for f in filas),
             "con_error": sum(f.estado == "error" for f in filas)}
+
+
+# ---------------------------------------------------------------------
+# DEPORTISTA: conexión con Garmin Connect
+# ---------------------------------------------------------------------
+def garmin_estado(u: Usuario) -> dict:
+    """¿Está conectado? (sin devolver nunca los tokens)."""
+    exigir(u, "deportista")
+    with db.lectura() as conn:
+        c = repo.conexion_garmin(conn, u.dni)
+        return {
+            "configurado": garmin.configurado(),
+            "conectado": c is not None,
+            "desde": c["fecha_conexion"] if c else None,
+            "permisos": list(c["permisos"]) if c else [],
+            "importadas": repo.importadas_garmin(conn, u.dni) if c else [],
+        }
+
+
+def garmin_enlace(u: Usuario) -> str:
+    exigir(u, "deportista")
+    return garmin.enlace(u.id)
+
+
+def garmin_completar(codigo: str, estado: str) -> str:
+    """Vuelta desde Garmin: comprueba el state, pide los tokens y guarda la conexión. Devuelve el nombre."""
+    user_id, verificador = garmin.leer_estado(estado)
+    with db.lectura() as conn:
+        dep = repo.deportista_por_usuario(conn, user_id)
+    if dep is None:
+        raise ErrorValidacion("Solo los deportistas pueden conectar su Garmin.")
+    t = garmin.intercambiar(codigo, verificador)
+    gid = garmin.id_usuario_garmin(t["token_acceso"])
+    perms = garmin.permisos(t["token_acceso"])
+    with db.transaccion() as conn:
+        otro = repo.dni_de_usuario_garmin(conn, gid)
+        if otro and otro != dep["dni"]:
+            raise ErrorValidacion("Esa cuenta de Garmin ya está conectada a otro deportista.")
+        repo.guardar_conexion_garmin(conn, dep["dni"], gid, t, perms)
+    return dep["nombre"]
+
+
+def garmin_desconectar(u: Usuario) -> None:
+    """Avisa a Garmin (deja de enviar datos) y borra los tokens. Los entrenamientos ya importados se quedan."""
+    exigir(u, "deportista")
+    with db.lectura() as conn:
+        c = repo.conexion_garmin(conn, u.dni)
+    if c is None:
+        return
+    try:
+        if not garmin.configurado():
+            raise garmin.ErrorGarmin("sin configurar")
+        token = c["token_acceso"]
+        if c["caduca_acceso"] <= datetime.now(timezone.utc):
+            token = garmin.refrescar(c["token_refresco"])["token_acceso"]
+        garmin.borrar_registro(token)
+    except garmin.ErrorGarmin:
+        pass   # aunque Garmin no responda, aquí se borra igual
+    with db.transaccion() as conn:
+        repo.borrar_conexion_garmin(conn, u.dni)
